@@ -1117,8 +1117,16 @@ impl App {
 
     fn ui_header(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.heading(RichText::new(APP_NAME).color(Color32::from_rgb(77, 208, 225)));
-            ui.label(RichText::new(format!("v{VERSION}")).color(Color32::from_rgb(178, 235, 242)));
+            let p = pal();
+            ui.label(RichText::new("▶").size(16.0).color(p.accent));
+            ui.label(RichText::new(APP_NAME).size(17.0).strong().color(p.text));
+            egui::Frame::new()
+                .fill(p.control)
+                .corner_radius(6)
+                .inner_margin(egui::Margin::symmetric(7, 2))
+                .show(ui, |ui| {
+                    ui.label(RichText::new(format!("v{VERSION}")).size(11.0).color(p.muted));
+                });
             ui.add_space(16.0);
             let mut picked: Option<Lang> = None;
             let mut next_theme: Option<&str> = None;
@@ -1126,8 +1134,8 @@ impl App {
             with_available_right(ui, |ui| {
                 let (yt_ok, yt) = (self.status.ytdlp_ok, &self.status.ytdlp_version);
                 let (ff_ok, ff) = (self.status.ffmpeg_ok, &self.status.ffmpeg_version);
-                chip(ui, "FFmpeg", ff_ok, if ff_ok { ff } else { "x" });
-                chip(ui, "yt-dlp", yt_ok, if yt_ok { yt } else { "x" });
+                chip(ui, "FFmpeg", ff_ok, if ff_ok { ff } else { "" });
+                chip(ui, "yt-dlp", yt_ok, if yt_ok { yt } else { "" });
                 ui.add_space(8.0);
                 // The icon shows what a click switches to, not what is on.
                 let dark = self.theme != "light";
@@ -1174,7 +1182,7 @@ impl App {
                 "intel" => "Intel QSV",
                 _ => "CPU",
             };
-            let dim = Color32::from_rgb(150, 150, 150);
+            let dim = pal().muted;
             ui.label(RichText::new(self.tf("footer.hw", &[hw])).size(11.0).color(dim));
             ui.separator();
             let imp = if self.status.impersonate_ok {
@@ -1221,46 +1229,34 @@ impl App {
             ("🔧", "nav.setup"),
             ("ℹ", "nav.info"),
         ];
+        ui.spacing_mut().item_spacing.y = 2.0;
         for (i, (icon, key)) in items.iter().enumerate() {
             let selected = self.tab == i;
-            // A running job is worth seeing from the other tabs too.
             let busy = (i == TAB_DOWNLOAD && self.dl_busy) || (i == TAB_CONVERT && self.cv_busy);
-            let label = if busy {
-                format!("{icon}  {} ●", self.t(key))
-            } else {
-                format!("{icon}  {}", self.t(key))
-            };
-            let text = RichText::new(label).size(15.0);
-            let text = if busy { text.color(accent()) } else { text };
-            if ui.selectable_label(selected, text).clicked() {
+            if nav_item(ui, icon, self.t(key), selected, busy) {
                 self.tab = i;
             }
-            ui.add_space(4.0);
         }
-        ui.add_space(12.0);
-        ui.separator();
-        ui.add_space(6.0);
-        // The hint is a sentence, not a tab name - it may wrap.
+        // The hint is a sentence, not a tab name - it may wrap. It sits at the
+        // foot of the sidebar, out of the way of the tabs.
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
-        ui.label(
-            RichText::new(self.t("common.shortcuts"))
-                .size(10.0)
-                .color(Color32::GRAY),
-        );
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(self.t("common.shortcuts"))
+                    .size(11.0)
+                    .color(pal().muted),
+            );
+        });
     }
 
     fn ui_download(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.heading(self.t("nav.download"));
-        ui.label(
-            RichText::new(self.t("dl.subtitle"))
-                .color(Color32::GRAY)
-                .size(12.0),
-        );
-        ui.add_space(8.0);
+        page_header(ui, self.t("nav.download"), self.t("dl.subtitle"));
 
         let lang = self.lang;
-        egui::Frame::group(ui.style()).show(ui, |ui| {
-            ui.label(RichText::new(self.t("dl.source_quality")).strong());
+        card().show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            section_title(ui, self.t("dl.source_quality"));
             ui.horizontal(|ui| {
                 ui.label(self.t("dl.url"));
                 let hint = if self.dl_channel_mode {
@@ -1313,7 +1309,7 @@ impl App {
                     if self.dl_channel_mode {
                         // The channel profile picks its own format; showing the
                         // preset as usable would only suggest otherwise.
-                        ui.label(RichText::new(self.t("dl.channel_quality")).color(Color32::GRAY));
+                        ui.label(RichText::new(self.t("dl.channel_quality")).color(pal().muted));
                     } else if combo(ui, lang, "dl_quality", &mut self.dl_quality, QUALITY_OPTIONS) {
                         self.config.set_str("last_quality", &self.dl_quality);
                     }
@@ -1468,8 +1464,9 @@ impl App {
         });
 
         ui.add_space(6.0);
-        egui::Frame::group(ui.style()).show(ui, |ui| {
-            ui.label(RichText::new(self.t("dl.save_location")).strong());
+        card().show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            section_title(ui, self.t("dl.save_location"));
             ui.horizontal(|ui| {
                 // Same ordering rule as above - these buttons used to be
                 // declared after the INFINITY-width field and were pushed
@@ -1521,7 +1518,7 @@ impl App {
                 self.t("dl.start").to_string()
             };
             if ui
-                .add_enabled(!self.dl_busy, egui::Button::new(label))
+                .add_enabled(!self.dl_busy, primary_button(label))
                 .clicked()
             {
                 self.start_downloads();
@@ -1535,7 +1532,7 @@ impl App {
             ui.label(&self.dl_status);
         });
         if let Some(p) = self.dl_progress {
-            ui.add(egui::ProgressBar::new(p).desired_height(6.0));
+            ui.add(egui::ProgressBar::new(p).desired_height(6.0).fill(accent()));
         }
 
         ui.add_space(6.0);
@@ -1554,9 +1551,10 @@ impl App {
         let mut remove: Option<usize> = None;
         let mut clear_all = false;
         let mut clear_done = false;
-        egui::Frame::group(ui.style()).show(ui, |ui| {
+        card().show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(RichText::new(i18n::t(lang, "dl.queue_title")).strong());
+                section_title(ui, i18n::t(lang, "dl.queue_title"));
                 let running = self
                     .dl_queue
                     .iter()
@@ -1569,7 +1567,7 @@ impl App {
                         &[&running.to_string(), &self.dl_queue.len().to_string()],
                     ))
                     .size(11.0)
-                    .color(Color32::GRAY),
+                    .color(pal().muted),
                 );
                 with_available_right(ui, |ui| {
                     if ui.button(i18n::t(lang, "dl.queue_clear")).clicked() {
@@ -1642,7 +1640,7 @@ impl App {
     /// Header row above a live log: title plus copy / save / clear.
     fn ui_log_toolbar(&mut self, ui: &mut egui::Ui, task: Task) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(self.t("common.live_log")).strong());
+            section_title(ui, self.t("common.live_log"));
             if ui.button(self.t("common.copy")).clicked() {
                 self.copy_log(task);
             }
@@ -1659,13 +1657,7 @@ impl App {
     }
 
     fn ui_convert(&mut self, ui: &mut egui::Ui, _ctx: &egui::Context) {
-        ui.heading(self.t("nav.convert"));
-        ui.label(
-            RichText::new(self.t("cv.subtitle"))
-                .color(Color32::GRAY)
-                .size(12.0),
-        );
-        ui.add_space(8.0);
+        page_header(ui, self.t("nav.convert"), self.t("cv.subtitle"));
 
         let lang = self.lang;
         let mut probe = false;
@@ -1737,7 +1729,8 @@ impl App {
         });
 
         ui.add_space(6.0);
-        egui::Frame::group(ui.style()).show(ui, |ui| {
+        card().show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
             egui::Grid::new("cv_opts")
                 .num_columns(2)
                 .spacing([12.0, 8.0])
@@ -1775,7 +1768,7 @@ impl App {
             if let Some(hint) = codec_hint(&self.cv_codec, audio_only) {
                 ui.label(
                     RichText::new(self.t(hint))
-                        .color(Color32::from_rgb(255, 183, 77))
+                        .color(pal().warn)
                         .size(11.0),
                 );
             }
@@ -1809,7 +1802,7 @@ impl App {
 
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new(self.t("cv.trim")).strong());
+                section_title(ui, self.t("cv.trim"));
                 ui.label(self.t("cv.trim_start"));
                 let hint = self.t("cv.trim_hint");
                 ui.add(
@@ -1828,7 +1821,7 @@ impl App {
             // Says what the fields currently mean, including when they say
             // nothing usable yet.
             let (text, color) = match self.trim_bounds() {
-                Some((None, None)) => (String::new(), Color32::GRAY),
+                Some((None, None)) => (String::new(), pal().muted),
                 Some((start, end)) => {
                     let from = util::format_clock(start.unwrap_or(0.0));
                     let to = end
@@ -1838,11 +1831,11 @@ impl App {
                         (s, Some(e)) => util::format_clock(e - s.unwrap_or(0.0)),
                         _ => format!("{from} -> {to}"),
                     };
-                    (self.tf("cv.trim_active", &[&span]), Color32::GRAY)
+                    (self.tf("cv.trim_active", &[&span]), pal().muted)
                 }
                 None => (
                     self.t("cv.trim_bad").to_string(),
-                    Color32::from_rgb(239, 154, 154),
+                    pal().danger,
                 ),
             };
             if !text.is_empty() {
@@ -1853,7 +1846,7 @@ impl App {
                 ui.label(
                     RichText::new(self.tf("cv.estimate", &[&estimate]))
                         .size(11.0)
-                        .color(Color32::GRAY),
+                        .color(pal().muted),
                 );
             }
         });
@@ -1861,7 +1854,7 @@ impl App {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             if ui
-                .add_enabled(!self.cv_busy, egui::Button::new(self.t("cv.start")))
+                .add_enabled(!self.cv_busy, primary_button(self.t("cv.start")))
                 .clicked()
             {
                 self.spawn_convert();
@@ -1885,7 +1878,7 @@ impl App {
             ui.label(&self.cv_status);
         });
         if let Some(p) = self.cv_progress {
-            ui.add(egui::ProgressBar::new(p).desired_height(6.0));
+            ui.add(egui::ProgressBar::new(p).desired_height(6.0).fill(accent()));
         }
 
         ui.add_space(6.0);
@@ -1898,14 +1891,15 @@ impl App {
         if self.cv_input.trim().is_empty() {
             return;
         }
-        egui::Frame::group(ui.style()).show(ui, |ui| {
+        card().show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(self.t("cv.info")).strong());
+                section_title(ui, self.t("cv.info"));
                 if self.cv_info_probing {
                     ui.label(
                         RichText::new(self.t("cv.info_probing"))
                             .size(11.0)
-                            .color(Color32::GRAY),
+                            .color(pal().muted),
                     );
                     return;
                 }
@@ -1913,11 +1907,11 @@ impl App {
                     ui.label(
                         RichText::new(self.t("cv.info_none"))
                             .size(11.0)
-                            .color(Color32::from_rgb(255, 183, 77)),
+                            .color(pal().warn),
                     );
                     return;
                 };
-                let dim = Color32::GRAY;
+                let dim = pal().muted;
                 let mut fact = |label: &str, value: String| {
                     if value.is_empty() {
                         return;
@@ -1965,17 +1959,12 @@ impl App {
     }
 
     fn ui_setup(&mut self, ui: &mut egui::Ui) {
-        ui.heading(self.t("nav.setup"));
-        ui.label(
-            RichText::new(self.t("setup.subtitle"))
-                .color(Color32::GRAY)
-                .size(12.0),
-        );
-        ui.add_space(8.0);
+        page_header(ui, self.t("nav.setup"), self.t("setup.subtitle"));
 
         let lang = self.lang;
         let missing = self.t("setup.not_installed");
-        egui::Frame::group(ui.style()).show(ui, |ui| {
+        card().show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
             status_row(
                 ui,
                 "yt-dlp",
@@ -2011,7 +2000,7 @@ impl App {
                 ui.label(
                     RichText::new(self.bin.bin_dir.to_string_lossy())
                         .size(11.0)
-                        .color(Color32::GRAY),
+                        .color(pal().muted),
                 );
             });
         });
@@ -2022,7 +2011,7 @@ impl App {
         let idle = !self.setup_busy;
         ui.horizontal_wrapped(|ui| {
             if ui
-                .add_enabled(idle, egui::Button::new(self.t("setup.install")))
+                .add_enabled(idle, primary_button(self.t("setup.install")))
                 .clicked()
             {
                 self.install_binaries();
@@ -2060,7 +2049,7 @@ impl App {
             ui.label(
                 RichText::new(self.t("setup.busy_hint"))
                     .size(11.0)
-                    .color(Color32::GRAY),
+                    .color(pal().muted),
             );
         }
         ui.add_space(8.0);
@@ -2074,16 +2063,18 @@ impl App {
         // The header carries a one-click toggle; this is where the setting
         // itself lives, next to the other things that stick around.
         let mut theme = self.theme.clone();
-        egui::Frame::group(ui.style()).show(ui, |ui| {
+        card().show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(RichText::new(self.t("setup.appearance")).strong());
+                section_title(ui, self.t("setup.appearance"));
                 combo(ui, lang, "theme", &mut theme, THEME_OPTIONS);
             });
         });
         self.set_theme(&theme);
 
         ui.add_space(8.0);
-        egui::Frame::group(ui.style()).show(ui, |ui| {
+        card().show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
             ui.label(RichText::new(format!("{APP_NAME} v{VERSION}")).strong());
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
@@ -2108,7 +2099,7 @@ impl App {
             });
             if !self.update_status.is_empty() {
                 ui.add_space(4.0);
-                ui.label(RichText::new(&self.update_status).size(11.0).color(Color32::GRAY));
+                ui.label(RichText::new(&self.update_status).size(11.0).color(pal().muted));
             }
         });
     }
@@ -2125,13 +2116,7 @@ impl App {
     }
 
     fn ui_history(&mut self, ui: &mut egui::Ui) {
-        ui.heading(self.t("nav.history"));
-        ui.label(
-            RichText::new(self.t("hist.subtitle"))
-                .color(Color32::GRAY)
-                .size(12.0),
-        );
-        ui.add_space(8.0);
+        page_header(ui, self.t("nav.history"), self.t("hist.subtitle"));
 
         let lang = self.lang;
         let matches_filter = |e: &history::Entry, filter: &str| match filter {
@@ -2161,7 +2146,7 @@ impl App {
                     &[&shown.to_string(), &self.history.len().to_string()],
                 ))
                 .size(11.0)
-                .color(Color32::GRAY),
+                .color(pal().muted),
             );
             with_available_right(ui, |ui| {
                 if ui
@@ -2180,7 +2165,7 @@ impl App {
         if self.history.is_empty() {
             ui.label(
                 RichText::new(self.t("hist.empty"))
-                    .color(Color32::GRAY)
+                    .color(pal().muted)
                     .size(12.0),
             );
         }
@@ -2201,7 +2186,8 @@ impl App {
                     if !matches_filter(entry, &self.hist_filter) {
                         continue;
                     }
-                    egui::Frame::group(ui.style()).show(ui, |ui| {
+                    card().show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(entry.kind.icon()).color(accent()));
                             ui.label(RichText::new(&entry.name).strong())
@@ -2256,7 +2242,7 @@ impl App {
                             });
                         });
                         ui.horizontal_wrapped(|ui| {
-                            let dim = Color32::GRAY;
+                            let dim = pal().muted;
                             if !entry.detail.is_empty() {
                                 ui.label(RichText::new(&entry.detail).size(11.0).color(dim));
                                 ui.label(RichText::new("·").size(11.0).color(dim));
@@ -2271,7 +2257,7 @@ impl App {
                                 ui.label(
                                     RichText::new(i18n::t(lang, "hist.missing"))
                                         .size(11.0)
-                                        .color(Color32::from_rgb(255, 183, 77)),
+                                        .color(pal().warn),
                                 );
                             }
                         });
@@ -2307,12 +2293,7 @@ impl App {
     }
 
     fn ui_info(&mut self, ui: &mut egui::Ui) {
-        ui.vertical_centered(|ui| {
-            ui.add_space(10.0);
-            ui.heading(APP_NAME);
-            ui.label(RichText::new(self.tf("info.subtitle", &[VERSION])).color(Color32::GRAY));
-            ui.add_space(12.0);
-        });
+        page_header(ui, APP_NAME, &self.tf("info.subtitle", &[VERSION]));
         let features = [
             ("info.f_download", "info.f_download_d"),
             ("info.f_queue", "info.f_queue_d"),
@@ -2329,18 +2310,21 @@ impl App {
             ("info.f_hdr", "info.f_hdr_d"),
             ("info.f_integrity", "info.f_integrity_d"),
         ];
-        egui::Frame::group(ui.style()).show(ui, |ui| {
-            for (title, desc) in features {
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new("✔").color(Color32::from_rgb(129, 199, 132)));
-                    ui.label(RichText::new(self.t(title)).strong());
-                    ui.label(
-                        RichText::new(self.t(desc))
-                            .color(Color32::GRAY)
-                            .size(12.0),
-                    );
+        card().show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            // A grid keeps the descriptions in one column, so the list reads
+            // as a table rather than a ragged run of sentences.
+            egui::Grid::new("features")
+                .num_columns(3)
+                .spacing([12.0, 10.0])
+                .show(ui, |ui| {
+                    for (title, desc) in features {
+                        ui.label(RichText::new("✔").color(pal().success));
+                        ui.label(RichText::new(self.t(title)).strong());
+                        ui.label(RichText::new(self.t(desc)).color(pal().muted).size(13.0));
+                        ui.end_row();
+                    }
                 });
-            }
         });
     }
 
@@ -2431,7 +2415,7 @@ impl App {
                 ui.label(body);
                 ui.label(
                     RichText::new(self.t("conflict.hint"))
-                        .color(Color32::GRAY)
+                        .color(pal().muted)
                         .size(12.0),
                 );
                 ui.add_space(6.0);
@@ -2442,7 +2426,7 @@ impl App {
                     );
                 });
                 if let Some(err) = &self.conflict_error {
-                    ui.label(RichText::new(err).color(Color32::from_rgb(239, 154, 154)));
+                    ui.label(RichText::new(err).color(pal().danger));
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
@@ -2533,7 +2517,7 @@ impl App {
                     ui.label(
                         RichText::new(self.t("update.notes"))
                             .size(12.0)
-                            .color(Color32::GRAY),
+                            .color(pal().muted),
                     );
                     ui.add_space(2.0);
                     // Release notes are written on GitHub and can be any
@@ -2562,15 +2546,15 @@ impl App {
                     ui.label(
                         RichText::new(self.t("update.no_asset"))
                             .size(11.0)
-                            .color(Color32::from_rgb(255, 183, 77)),
+                            .color(pal().warn),
                     );
                 }
                 if (installing || failed) && !status.is_empty() {
                     ui.add_space(6.0);
                     let color = if failed {
-                        Color32::from_rgb(239, 154, 154)
+                        pal().danger
                     } else {
-                        Color32::GRAY
+                        pal().muted
                     };
                     ui.label(RichText::new(&status).size(12.0).color(color));
                 }
@@ -2583,7 +2567,7 @@ impl App {
                 ui.horizontal(|ui| {
                     if offering {
                         if ui
-                            .add_enabled(has_asset, egui::Button::new(self.t("update.install")))
+                            .add_enabled(has_asset, primary_button(self.t("update.install")))
                             .clicked()
                         {
                             install = true;
@@ -2643,20 +2627,26 @@ impl App {
         egui::Area::new(egui::Id::new("toasts"))
             .anchor(egui::Align2::CENTER_BOTTOM, [0.0, -20.0])
             .show(ctx, |ui| {
+                let p = pal();
                 for t in &self.toasts {
-                    let bg = if t.error {
-                        Color32::from_rgb(140, 30, 30)
+                    let (mark, tone) = if t.error {
+                        ("⚠", p.danger)
                     } else {
-                        Color32::from_rgb(30, 110, 50)
+                        ("✔", p.success)
                     };
                     egui::Frame::new()
-                        .fill(bg)
-                        .inner_margin(8)
-                        .corner_radius(6)
+                        .fill(p.card)
+                        .stroke(egui::Stroke::new(1.0, tone.gamma_multiply(0.6)))
+                        .inner_margin(egui::Margin::symmetric(14, 10))
+                        .corner_radius(10)
+                        .shadow(ui.visuals().popup_shadow)
                         .show(ui, |ui| {
-                            ui.label(RichText::new(&t.msg).color(Color32::WHITE));
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(mark).color(tone));
+                                ui.label(RichText::new(&t.msg).color(p.text));
+                            });
                         });
-                    ui.add_space(4.0);
+                    ui.add_space(6.0);
                 }
             });
         ctx.request_repaint_after(Duration::from_millis(200));
@@ -2671,24 +2661,30 @@ impl eframe::App for App {
         self.handle_shortcuts(ctx);
         self.sync_title(ctx);
 
-        egui::Panel::top("header").show(ui, |ui| {
-            ui.add_space(4.0);
-            self.ui_header(ui);
-            ui.add_space(4.0);
-        });
-        egui::Panel::bottom("footer").show(ui, |ui| {
-            ui.add_space(2.0);
-            self.ui_footer(ui);
-            ui.add_space(2.0);
-        });
+        let p = pal();
+        let chrome = |x: i8, y: i8| {
+            egui::Frame::new()
+                .fill(p.chrome)
+                .inner_margin(egui::Margin::symmetric(x, y))
+        };
+        egui::Panel::top("header")
+            .frame(chrome(18, 10))
+            .show(ui, |ui| self.ui_header(ui));
+        egui::Panel::bottom("footer")
+            .frame(chrome(18, 5))
+            .show(ui, |ui| self.ui_footer(ui));
         egui::Panel::left("nav")
             .resizable(false)
-            .exact_size(190.0)
+            .exact_size(200.0)
+            .frame(chrome(10, 14))
+            .show(ui, |ui| self.ui_nav(ui));
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::new()
+                    .fill(p.bg)
+                    .inner_margin(egui::Margin::symmetric(28, 22)),
+            )
             .show(ui, |ui| {
-                ui.add_space(10.0);
-                self.ui_nav(ui);
-            });
-        egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| match self.tab {
@@ -2719,36 +2715,176 @@ impl eframe::App for App {
 
 // ---------------- free helpers ----------------
 
-/// The one colour the app calls its own, readable on both themes.
-fn accent() -> Color32 {
-    Color32::from_rgb(38, 166, 189)
+/// Every colour the UI uses, per theme. Widgets, cards, chips and toasts all
+/// read from here, so a light theme can never inherit a colour that was only
+/// ever chosen against a dark background.
+#[derive(Clone, Copy)]
+struct Palette {
+    /// Content area behind the cards.
+    bg: Color32,
+    /// Header, sidebar and footer.
+    chrome: Color32,
+    card: Color32,
+    border: Color32,
+    /// Text fields and the log.
+    input: Color32,
+    /// Resting fill of buttons and combo boxes.
+    control: Color32,
+    control_hover: Color32,
+    text: Color32,
+    muted: Color32,
+    accent: Color32,
+    /// Text on a filled accent button.
+    on_accent: Color32,
+    /// Selected rows and the active nav item.
+    accent_soft: Color32,
+    /// Accent-coloured text that has to stay readable on `accent_soft`.
+    accent_strong: Color32,
+    success: Color32,
+    success_soft: Color32,
+    warn: Color32,
+    danger: Color32,
+    danger_soft: Color32,
 }
 
-/// Installs the visuals and the spacing both themes share.
+const DARK_PALETTE: Palette = Palette {
+    bg: Color32::from_rgb(16, 19, 24),
+    chrome: Color32::from_rgb(21, 25, 31),
+    card: Color32::from_rgb(26, 31, 38),
+    border: Color32::from_rgb(41, 48, 58),
+    input: Color32::from_rgb(14, 17, 21),
+    control: Color32::from_rgb(36, 43, 52),
+    control_hover: Color32::from_rgb(47, 55, 66),
+    text: Color32::from_rgb(228, 232, 238),
+    muted: Color32::from_rgb(139, 149, 163),
+    accent: Color32::from_rgb(64, 190, 208),
+    on_accent: Color32::from_rgb(6, 28, 33),
+    accent_soft: Color32::from_rgb(25, 55, 63),
+    accent_strong: Color32::from_rgb(160, 228, 238),
+    success: Color32::from_rgb(112, 204, 142),
+    success_soft: Color32::from_rgb(24, 52, 38),
+    warn: Color32::from_rgb(236, 180, 92),
+    danger: Color32::from_rgb(240, 128, 128),
+    danger_soft: Color32::from_rgb(62, 29, 31),
+};
+
+const LIGHT_PALETTE: Palette = Palette {
+    bg: Color32::from_rgb(244, 246, 249),
+    chrome: Color32::from_rgb(234, 238, 243),
+    card: Color32::from_rgb(255, 255, 255),
+    border: Color32::from_rgb(218, 224, 231),
+    input: Color32::from_rgb(250, 251, 253),
+    control: Color32::from_rgb(236, 240, 245),
+    control_hover: Color32::from_rgb(225, 231, 238),
+    text: Color32::from_rgb(27, 34, 46),
+    muted: Color32::from_rgb(100, 111, 127),
+    accent: Color32::from_rgb(13, 138, 158),
+    on_accent: Color32::WHITE,
+    accent_soft: Color32::from_rgb(214, 238, 242),
+    accent_strong: Color32::from_rgb(6, 88, 102),
+    success: Color32::from_rgb(28, 128, 72),
+    success_soft: Color32::from_rgb(220, 242, 228),
+    warn: Color32::from_rgb(166, 106, 0),
+    danger: Color32::from_rgb(190, 52, 52),
+    danger_soft: Color32::from_rgb(250, 227, 227),
+};
+
+/// Which palette `pal` hands out; set by `apply_style` whenever the theme
+/// changes, so free helpers need no `dark` flag threaded through them.
+static DARK_THEME: AtomicBool = AtomicBool::new(true);
+
+fn pal() -> Palette {
+    if DARK_THEME.load(Ordering::Relaxed) {
+        DARK_PALETTE
+    } else {
+        LIGHT_PALETTE
+    }
+}
+
+fn accent() -> Color32 {
+    pal().accent
+}
+
+/// Installs the visuals, type scale and spacing.
 ///
-/// Only the palette differs between them; every rounding, margin and font
-/// size is set once here so the two cannot drift apart.
+/// Only the palette differs between the themes; every rounding, margin and
+/// font size is set once here so the two cannot drift apart.
 fn apply_style(ctx: &egui::Context, theme: &str) {
+    use egui::{CornerRadius, FontFamily, FontId, Shadow, Stroke, TextStyle};
+
     let dark = theme != "light";
+    DARK_THEME.store(dark, Ordering::Relaxed);
+    let p = pal();
     let mut visuals = if dark {
         egui::Visuals::dark()
     } else {
         egui::Visuals::light()
     };
-    visuals.selection.bg_fill = accent().linear_multiply(if dark { 0.45 } else { 0.30 });
-    visuals.selection.stroke.color = if dark {
-        Color32::from_rgb(224, 247, 250)
-    } else {
-        Color32::from_rgb(10, 60, 70)
+
+    visuals.panel_fill = p.bg;
+    visuals.window_fill = p.card;
+    visuals.window_stroke = Stroke::new(1.0, p.border);
+    visuals.faint_bg_color = p.chrome;
+    visuals.extreme_bg_color = p.input;
+    visuals.text_edit_bg_color = Some(p.input);
+    visuals.code_bg_color = p.input;
+    visuals.hyperlink_color = p.accent;
+    visuals.warn_fg_color = p.warn;
+    visuals.error_fg_color = p.danger;
+    visuals.selection.bg_fill = p.accent_soft;
+    visuals.selection.stroke = Stroke::new(1.0, p.accent_strong);
+    visuals.slider_trailing_fill = true;
+
+    let radius = CornerRadius::same(5);
+    let w = &mut visuals.widgets;
+    w.noninteractive.bg_fill = p.card;
+    w.noninteractive.weak_bg_fill = p.card;
+    w.noninteractive.bg_stroke = Stroke::new(1.0, p.border);
+    w.noninteractive.fg_stroke = Stroke::new(1.0, p.text);
+    w.inactive.bg_fill = p.control;
+    w.inactive.weak_bg_fill = p.control;
+    w.inactive.bg_stroke = Stroke::new(1.0, p.border);
+    w.inactive.fg_stroke = Stroke::new(1.0, p.text);
+    w.hovered.bg_fill = p.control_hover;
+    w.hovered.weak_bg_fill = p.control_hover;
+    w.hovered.bg_stroke = Stroke::new(1.0, p.muted.gamma_multiply(0.6));
+    w.hovered.fg_stroke = Stroke::new(1.5, p.text);
+    w.active.bg_fill = p.accent_soft;
+    w.active.weak_bg_fill = p.accent_soft;
+    w.active.bg_stroke = Stroke::new(1.0, p.accent);
+    w.active.fg_stroke = Stroke::new(1.5, p.accent_strong);
+    w.open.bg_fill = p.control_hover;
+    w.open.weak_bg_fill = p.control_hover;
+    w.open.bg_stroke = Stroke::new(1.0, p.accent);
+    w.open.fg_stroke = Stroke::new(1.0, p.text);
+    for v in [
+        &mut w.noninteractive,
+        &mut w.inactive,
+        &mut w.hovered,
+        &mut w.active,
+        &mut w.open,
+    ] {
+        v.corner_radius = radius;
+        // egui grows hovered widgets by a pixel; with borders on every
+        // control that reads as jitter rather than feedback.
+        v.expansion = 0.0;
+    }
+
+    visuals.window_corner_radius = CornerRadius::same(12);
+    visuals.menu_corner_radius = radius;
+    let shadow_alpha = if dark { 110 } else { 36 };
+    visuals.window_shadow = Shadow {
+        offset: [0, 10],
+        blur: 28,
+        spread: 0,
+        color: Color32::from_black_alpha(shadow_alpha),
     };
-    visuals.hyperlink_color = accent();
-    let corner_radius = egui::CornerRadius::same(6);
-    visuals.widgets.noninteractive.corner_radius = corner_radius;
-    visuals.widgets.inactive.corner_radius = corner_radius;
-    visuals.widgets.hovered.corner_radius = corner_radius;
-    visuals.widgets.active.corner_radius = corner_radius;
-    visuals.widgets.open.corner_radius = corner_radius;
-    visuals.window_corner_radius = egui::CornerRadius::same(8);
+    visuals.popup_shadow = Shadow {
+        offset: [0, 4],
+        blur: 12,
+        spread: 0,
+        color: Color32::from_black_alpha(shadow_alpha / 2),
+    };
     // egui keeps a style per theme and picks one from the OS preference. The
     // app decides its own palette, so both slots get it - otherwise a system
     // theme switch would swap egui's slot underneath us and undo the choice.
@@ -2756,10 +2892,112 @@ fn apply_style(ctx: &egui::Context, theme: &str) {
     ctx.set_visuals_of(egui::Theme::Light, visuals);
 
     ctx.all_styles_mut(|style| {
-        style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-        style.spacing.button_padding = egui::vec2(10.0, 4.0);
+        style.text_styles = [
+            (TextStyle::Heading, FontId::new(22.0, FontFamily::Proportional)),
+            (TextStyle::Body, FontId::new(14.0, FontFamily::Proportional)),
+            (TextStyle::Button, FontId::new(14.0, FontFamily::Proportional)),
+            (TextStyle::Small, FontId::new(11.0, FontFamily::Proportional)),
+            (TextStyle::Monospace, FontId::new(13.0, FontFamily::Monospace)),
+        ]
+        .into();
+        style.spacing.item_spacing = egui::vec2(8.0, 8.0);
+        style.spacing.button_padding = egui::vec2(12.0, 5.0);
+        style.spacing.interact_size.y = 28.0;
         style.spacing.indent = 18.0;
+        style.spacing.icon_width = 16.0;
+        style.spacing.icon_width_inner = 9.0;
+        style.spacing.window_margin = egui::Margin::same(18);
+        style.spacing.menu_margin = egui::Margin::same(6);
     });
+}
+
+/// The surface every group of controls sits on.
+fn card() -> egui::Frame {
+    let p = pal();
+    egui::Frame::new()
+        .fill(p.card)
+        .stroke(egui::Stroke::new(1.0, p.border))
+        .corner_radius(10)
+        .inner_margin(egui::Margin::same(16))
+}
+
+/// Title and one-line description at the top of every tab.
+fn page_header(ui: &mut egui::Ui, title: &str, subtitle: &str) {
+    let p = pal();
+    ui.label(RichText::new(title).size(24.0).strong().color(p.text));
+    ui.add_space(-2.0);
+    ui.label(RichText::new(subtitle).size(13.0).color(p.muted));
+    ui.add_space(14.0);
+}
+
+/// Small overline naming what a card holds.
+fn section_title(ui: &mut egui::Ui, title: &str) {
+    ui.label(
+        RichText::new(title.to_uppercase())
+            .size(11.5)
+            .strong()
+            .color(pal().muted),
+    );
+    ui.add_space(2.0);
+}
+
+/// The single main action of a tab, filled with the accent colour.
+fn primary_button(text: impl Into<String>) -> egui::Button<'static> {
+    let p = pal();
+    egui::Button::new(RichText::new(text.into()).strong().color(p.on_accent))
+        .fill(p.accent)
+        .stroke(egui::Stroke::NONE)
+        .min_size(egui::vec2(0.0, 32.0))
+}
+
+/// One sidebar entry: full-width row, accent bar and tint when selected.
+fn nav_item(ui: &mut egui::Ui, icon: &str, label: &str, selected: bool, busy: bool) -> bool {
+    let p = pal();
+    let height = 38.0;
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), height), egui::Sense::click());
+    let fill = if selected {
+        p.accent_soft
+    } else if response.hovered() {
+        p.control
+    } else {
+        Color32::TRANSPARENT
+    };
+    let painter = ui.painter();
+    painter.rect_filled(rect, 8, fill);
+    if selected {
+        let bar = egui::Rect::from_min_size(
+            rect.left_top() + egui::vec2(0.0, 10.0),
+            egui::vec2(3.0, height - 20.0),
+        );
+        painter.rect_filled(bar, 2, p.accent);
+    }
+    let (icon_color, text_color) = if selected {
+        (p.accent, p.accent_strong)
+    } else {
+        (p.muted, p.text)
+    };
+    painter.text(
+        rect.left_center() + egui::vec2(14.0, 0.0),
+        egui::Align2::LEFT_CENTER,
+        icon,
+        egui::FontId::proportional(15.0),
+        icon_color,
+    );
+    painter.text(
+        rect.left_center() + egui::vec2(40.0, 0.0),
+        egui::Align2::LEFT_CENTER,
+        label,
+        egui::FontId::proportional(14.5),
+        text_color,
+    );
+    // A running job is worth seeing from the other tabs too.
+    if busy {
+        painter.circle_filled(rect.right_center() - egui::vec2(14.0, 0.0), 4.0, p.accent);
+    }
+    response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
 }
 
 fn is_http_url(url: &str) -> bool {
@@ -2776,11 +3014,11 @@ fn copy_to_clipboard(text: &str) -> bool {
 /// Symbol and colour for one queue state.
 fn queue_marks(state: QueueState) -> (&'static str, Color32) {
     match state {
-        QueueState::Pending => ("○", Color32::GRAY),
+        QueueState::Pending => ("○", pal().muted),
         QueueState::Running => ("▶", accent()),
-        QueueState::Done => ("✔", Color32::from_rgb(129, 199, 132)),
-        QueueState::Failed => ("✖", Color32::from_rgb(239, 154, 154)),
-        QueueState::Skipped => ("–", Color32::from_rgb(255, 183, 77)),
+        QueueState::Done => ("✔", pal().success),
+        QueueState::Failed => ("✖", pal().danger),
+        QueueState::Skipped => ("–", pal().warn),
     }
 }
 
@@ -2863,22 +3101,34 @@ fn combo(
 }
 
 fn chip(ui: &mut egui::Ui, name: &str, ok: bool, value: &str) {
-    let bg = if ok {
-        Color32::from_rgb(27, 67, 40)
+    let p = pal();
+    let (fill, dot) = if ok {
+        (p.success_soft, p.success)
     } else {
-        Color32::from_rgb(80, 27, 27)
+        (p.danger_soft, p.danger)
     };
     egui::Frame::new()
-        .fill(bg)
-        .inner_margin(egui::Margin::symmetric(8, 3))
-        .corner_radius(8)
+        .fill(fill)
+        .inner_margin(egui::Margin::symmetric(10, 3))
+        .corner_radius(12)
         .show(ui, |ui| {
+            // One label rather than three: the header lays out right to left,
+            // and a nested layout there would claim the whole row.
+            let font = egui::FontId::proportional(11.5);
+            let fmt = |color: Color32| egui::TextFormat {
+                font_id: font.clone(),
+                color,
+                valign: egui::Align::Center,
+                ..Default::default()
+            };
+            let mut job = egui::text::LayoutJob::default();
+            job.append("•", 0.0, fmt(dot));
+            job.append(name, 6.0, fmt(p.text));
             let short: String = value.chars().take(16).collect();
-            ui.label(
-                RichText::new(format!("{name}: {short}"))
-                    .size(11.0)
-                    .color(Color32::WHITE),
-            );
+            if !short.is_empty() {
+                job.append(&short, 6.0, fmt(p.muted));
+            }
+            ui.label(job);
         });
 }
 
@@ -2886,13 +3136,13 @@ fn status_row(ui: &mut egui::Ui, label: &str, ok: bool, value: &str) {
     ui.horizontal(|ui| {
         let mark = if ok { "✔" } else { "✖" };
         let color = if ok {
-            Color32::from_rgb(129, 199, 132)
+            pal().success
         } else {
-            Color32::from_rgb(239, 154, 154)
+            pal().danger
         };
         ui.label(RichText::new(mark).color(color));
         ui.label(RichText::new(label).strong());
-        ui.label(RichText::new(value).color(Color32::GRAY));
+        ui.label(RichText::new(value).color(pal().muted));
     });
 }
 
@@ -2965,15 +3215,12 @@ fn log_view(ui: &mut egui::Ui, id: &str, lines: &[String], height: f32, dark: bo
     let row_height = ui
         .ctx()
         .fonts_mut(|f| f.row_height(&egui::FontId::monospace(LOG_FONT_SIZE)));
-    let fill = if dark {
-        Color32::from_rgb(20, 20, 24)
-    } else {
-        Color32::from_rgb(244, 245, 248)
-    };
+    let p = pal();
     egui::Frame::new()
-        .fill(fill)
-        .inner_margin(8)
-        .corner_radius(6)
+        .fill(p.input)
+        .stroke(egui::Stroke::new(1.0, p.border))
+        .inner_margin(10)
+        .corner_radius(8)
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);

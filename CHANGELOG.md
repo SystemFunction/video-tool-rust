@@ -5,6 +5,34 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.7] - 2026-11-28
+
+### Changed
+
+- **New look.** Both themes now draw from one palette per theme (background,
+  cards, borders, text, accent, success/warning/error), so the light theme no
+  longer inherits colours picked for the dark one, such as light cyan title
+  text and white text on the status chips. Every group of settings sits on a
+  full-width card with a small uppercase title; each tab opens with a large
+  title and a one-line description.
+- The sidebar shows full-width tabs with an accent bar on the active one and
+  a dot next to a tab whose job is running; the keyboard hint moved to its
+  foot. The header shows the app name with a version badge, and the yt-dlp
+  and FFmpeg chips carry a coloured status dot.
+- The main action of each tab (Start download, Convert, Install binaries,
+  Download & install) is a filled accent button. Toasts are cards with an
+  icon, the log sits in a framed field, and progress bars use the accent
+  colour. The Info tab lists its features as a table.
+- Interface text in all three languages: real dashes, ellipses, arrows and
+  quotation marks; sentence case for English labels; one name per thing
+  (German: tab „Einrichtung“ and „Warteschlange“ everywhere; French: the
+  Setup tab is always „Installation“); shorter cookies.txt message; German
+  percentages with a space („45 %“).
+
+### Fixed
+
+- The tooltip of "Whole channel" showed a long run of spaces in mid-sentence.
+
 ## [0.2.6] - 2026-11-21
 
 ### Security
@@ -343,6 +371,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Setup tab that installs and updates yt-dlp (stable/nightly/master), FFmpeg and
   Deno into `~/.video_tool_v3/`, shared with the Python version of the app.
 
+[0.2.7]: https://github.com/SystemFunction/video-tool-rust/releases/tag/v0.2.7
 [0.2.6]: https://github.com/SystemFunction/video-tool-rust/releases/tag/v0.2.6
 [0.2.5]: https://github.com/SystemFunction/video-tool-rust/releases/tag/v0.2.5
 [0.2.4]: https://github.com/SystemFunction/video-tool-rust/releases/tag/v0.2.4

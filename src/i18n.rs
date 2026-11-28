@@ -87,7 +87,7 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         "common.choose" => ("Choose", "Auswählen", "Parcourir"),
         "common.clear" => ("Clear", "Leeren", "Effacer"),
         "common.stop" => ("⏹ Stop", "⏹ Stopp", "⏹ Arrêter"),
-        "common.live_log" => ("Live Log", "Live-Log", "Journal en direct"),
+        "common.live_log" => ("Live log", "Live-Log", "Journal en direct"),
         "common.error" => ("Error: {}", "Fehler: {}", "Erreur : {}"),
 
         // ---------------- navigation ----------------
@@ -107,12 +107,12 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "Videos & Audio von YouTube, Instagram, TikTok, X und über 1700 weiteren Seiten",
             "Vidéos et audio depuis YouTube, Instagram, TikTok, X et plus de 1700 sites",
         ),
-        "dl.source_quality" => ("Source & Quality", "Quelle & Qualität", "Source et qualité"),
+        "dl.source_quality" => ("Source & quality", "Quelle & Qualität", "Source et qualité"),
         "dl.url" => ("URL:", "URL:", "URL :"),
         "dl.url_hint" => (
-            "YouTube, TikTok, X/Twitter, Instagram ...",
-            "YouTube, TikTok, X/Twitter, Instagram ...",
-            "YouTube, TikTok, X/Twitter, Instagram ...",
+            "YouTube, TikTok, X/Twitter, Instagram…",
+            "YouTube, TikTok, X/Twitter, Instagram…",
+            "YouTube, TikTok, X/Twitter, Instagram…",
         ),
         "dl.paste" => ("📋 Paste", "📋 Einfügen", "📋 Coller"),
         "dl.quality" => ("Quality", "Qualität", "Qualité"),
@@ -122,20 +122,20 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         "dl.advanced" => ("Advanced options", "Erweiterte Optionen", "Options avancées"),
         "dl.impersonate" => ("Impersonate (Anti-Bot)", "Impersonate (Anti-Bot)", "Impersonate (anti-bot)"),
         "dl.sponsorblock" => (
-            "SponsorBlock (Remove Sponsors)",
+            "SponsorBlock (remove sponsors)",
             "SponsorBlock (Sponsoren entfernen)",
             "SponsorBlock (supprimer les sponsors)",
         ),
         "dl.embed" => (
-            "Embed Thumbnail/Metadata/Chapters",
-            "Thumbnail/Metadaten/Kapitel einbetten",
-            "Intégrer miniature/métadonnées/chapitres",
+            "Embed thumbnail, metadata and chapters",
+            "Thumbnail, Metadaten und Kapitel einbetten",
+            "Intégrer miniature, métadonnées et chapitres",
         ),
-        "dl.subs" => ("Download Subtitles", "Untertitel herunterladen", "Télécharger les sous-titres"),
+        "dl.subs" => ("Download subtitles", "Untertitel herunterladen", "Télécharger les sous-titres"),
         "dl.subs_langs" => ("Languages:", "Sprachen:", "Langues :"),
         "dl.potoken" => (
-            "PO Token / mweb (for 18+ Videos)",
-            "PO Token / mweb (für 18+ Videos)",
+            "PO token / mweb (for 18+ videos)",
+            "PO-Token / mweb (für 18+-Videos)",
             "Jeton PO / mweb (vidéos 18+)",
         ),
         "dl.provider_url" => ("Provider URL:", "Provider-URL:", "URL du fournisseur :"),
@@ -144,7 +144,7 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "leer = http://127.0.0.1:4416",
             "vide = http://127.0.0.1:4416",
         ),
-        "dl.save_location" => ("Save Location", "Speicherort", "Emplacement d'enregistrement"),
+        "dl.save_location" => ("Save location", "Speicherort", "Emplacement d'enregistrement"),
         "dl.choose_folder" => ("📁 Choose folder", "📁 Ordner wählen", "📁 Choisir un dossier"),
         "dl.choose_folder_hint" => (
             "Pick the folder downloads are saved to",
@@ -162,22 +162,22 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "Diesen Ordner im Datei-Explorer öffnen",
             "Ouvrir ce dossier dans l'explorateur de fichiers",
         ),
-        "dl.start" => ("⬇ Start Download", "⬇ Download starten", "⬇ Démarrer le téléchargement"),
+        "dl.start" => ("⬇ Start download", "⬇ Download starten", "⬇ Démarrer le téléchargement"),
 
         // ---------------- statuses ----------------
         "status.ready" => ("Ready", "Bereit", "Prêt"),
-        "status.downloading" => ("Downloading ...", "Lade herunter ...", "Téléchargement ..."),
-        "status.converting" => ("Converting ...", "Konvertiere ...", "Conversion ..."),
+        "status.downloading" => ("Downloading…", "Lade herunter…", "Téléchargement…"),
+        "status.converting" => ("Converting…", "Konvertiere…", "Conversion…"),
         "status.cancelled" => ("Cancelled", "Abgebrochen", "Annulé"),
         "log.ready_downloads" => (
-            "  Ready for downloads ...",
-            "  Bereit für Downloads ...",
-            "  Prêt pour les téléchargements ...",
+            "  Ready for downloads…",
+            "  Bereit für Downloads…",
+            "  Prêt pour les téléchargements…",
         ),
         "log.ready_conversion" => (
-            "  Ready for conversion ...",
-            "  Bereit zum Konvertieren ...",
-            "  Prêt pour la conversion ...",
+            "  Ready for conversion…",
+            "  Bereit zum Konvertieren…",
+            "  Prêt pour la conversion…",
         ),
 
         // ---------------- toasts ----------------
@@ -197,14 +197,14 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "Veuillez choisir un dossier de destination.",
         ),
         "toast.no_ytdlp" => (
-            "yt-dlp not available - please run Setup.",
-            "yt-dlp nicht verfügbar - bitte die Einrichtung ausführen.",
-            "yt-dlp indisponible - veuillez lancer l'installation.",
+            "yt-dlp not available – please run Setup.",
+            "yt-dlp nicht verfügbar – bitte die Einrichtung ausführen.",
+            "yt-dlp indisponible – veuillez lancer l'installation.",
         ),
         "toast.no_cookiefile" => (
-            "Cookies file (cookies.txt) is missing or not found.",
-            "Cookies-Datei (cookies.txt) fehlt oder wurde nicht gefunden.",
-            "Fichier de cookies (cookies.txt) manquant ou introuvable.",
+            "cookies.txt not found.",
+            "cookies.txt nicht gefunden.",
+            "cookies.txt introuvable.",
         ),
         "toast.mkdir_failed" => (
             "Could not create folder: {}",
@@ -227,9 +227,9 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "L'entrée et la sortie ne doivent pas être identiques.",
         ),
         "toast.no_ffmpeg" => (
-            "FFmpeg not available - please run Setup.",
-            "FFmpeg nicht verfügbar - bitte die Einrichtung ausführen.",
-            "FFmpeg indisponible - veuillez lancer l'installation.",
+            "FFmpeg not available – please run Setup.",
+            "FFmpeg nicht verfügbar – bitte die Einrichtung ausführen.",
+            "FFmpeg indisponible – veuillez lancer l'installation.",
         ),
         "toast.mkdir_out_failed" => (
             "Could not create target folder: {}",
@@ -252,20 +252,20 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         "cv.category" => ("Category", "Kategorie", "Catégorie"),
         "cv.codec" => ("Codec", "Codec", "Codec"),
         "cv.hardware" => ("Hardware", "Hardware", "Matériel"),
-        "cv.bitrate_mode" => ("Bitrate Mode", "Bitraten-Modus", "Mode de débit"),
+        "cv.bitrate_mode" => ("Bitrate mode", "Bitraten-Modus", "Mode de débit"),
         "cv.crf" => ("CRF", "CRF", "CRF"),
         "cv.mbps" => ("Mbps", "Mbit/s", "Mbit/s"),
         "cv.preserve_color" => (
-            "Preserve Color Metadata (BT.709 / BT.2020)",
+            "Preserve color metadata (BT.709 / BT.2020)",
             "Farb-Metadaten erhalten (BT.709 / BT.2020)",
             "Conserver les métadonnées de couleur (BT.709 / BT.2020)",
         ),
         "cv.start" => ("▶ Convert", "▶ Konvertieren", "▶ Convertir"),
-        "cv.clear_log" => ("Clear Log", "Log leeren", "Effacer le journal"),
+        "cv.clear_log" => ("Clear log", "Log leeren", "Effacer le journal"),
         "cv.hint_audio_only" => (
-            "Note: audio only - the video track is discarded.",
-            "Hinweis: nur Audio - die Videospur wird verworfen.",
-            "Remarque : audio seul - la piste vidéo est ignorée.",
+            "Note: audio only – the video track is discarded.",
+            "Hinweis: nur Audio – die Videospur wird verworfen.",
+            "Remarque : audio seul – la piste vidéo est ignorée.",
         ),
         "cv.hint_cpu" => (
             "Note: this codec runs most stably on CPU.",
@@ -273,14 +273,14 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "Remarque : ce codec est le plus stable sur le processeur.",
         ),
         "cv.hint_copy" => (
-            "Note: stream copy - no re-encoding.",
-            "Hinweis: Stream-Kopie - keine Neukodierung.",
-            "Remarque : copie du flux - pas de réencodage.",
+            "Note: stream copy – no re-encoding.",
+            "Hinweis: Stream-Kopie – keine Neukodierung.",
+            "Remarque : copie du flux – pas de réencodage.",
         ),
         "cv.hint_av1" => (
-            "Note: AV1 - very efficient, but slow on CPU.",
-            "Hinweis: AV1 - sehr effizient, aber langsam auf der CPU.",
-            "Remarque : AV1 - très efficace, mais lent sur le processeur.",
+            "Note: AV1 – very efficient, but slow on CPU.",
+            "Hinweis: AV1 – sehr effizient, aber langsam auf der CPU.",
+            "Remarque : AV1 – très efficace, mais lent sur le processeur.",
         ),
 
         // ---------------- setup tab ----------------
@@ -289,29 +289,29 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "yt-dlp und FFmpeg verwalten",
             "Gérer yt-dlp et FFmpeg",
         ),
-        "setup.deno" => ("Deno (JS Runtime)", "Deno (JS-Laufzeit)", "Deno (moteur JS)"),
+        "setup.deno" => ("Deno (JS runtime)", "Deno (JS-Laufzeit)", "Deno (moteur JS)"),
         "setup.not_installed" => ("Not installed", "Nicht installiert", "Non installé"),
-        "setup.bin_path" => ("Local Bin Path:", "Lokaler Bin-Pfad:", "Chemin bin local :"),
-        "setup.install" => ("⬇ Install Binaries", "⬇ Binaries installieren", "⬇ Installer les binaires"),
+        "setup.bin_path" => ("Local bin path:", "Lokaler Bin-Pfad:", "Chemin bin local :"),
+        "setup.install" => ("⬇ Install binaries", "⬇ Binaries installieren", "⬇ Installer les binaires"),
         "setup.channel" => ("Channel:", "Kanal:", "Canal :"),
         "setup.update_ytdlp" => ("⟳ Update yt-dlp", "⟳ yt-dlp aktualisieren", "⟳ Mettre à jour yt-dlp"),
         "setup.install_deno" => ("Install Deno", "Deno installieren", "Installer Deno"),
         "setup.recheck" => ("⟳ Re-check", "⟳ Neu prüfen", "⟳ Revérifier"),
         "setup.busy_hint" => (
-            "An installation is already running - please wait.",
-            "Eine Installation läuft bereits - bitte warten.",
-            "Une installation est déjà en cours - veuillez patienter.",
+            "An installation is already running – please wait.",
+            "Eine Installation läuft bereits – bitte warten.",
+            "Une installation est déjà en cours – veuillez patienter.",
         ),
         "setup.installing" => (
-            "Installing binaries ...",
-            "Installiere Binaries ...",
-            "Installation des binaires ...",
+            "Installing binaries…",
+            "Installiere Binaries…",
+            "Installation des binaires…",
         ),
         "setup.dl_ytdlp" => ("Downloading yt-dlp", "Lade yt-dlp herunter", "Téléchargement de yt-dlp"),
         "setup.dl_ffmpeg" => (
-            "Downloading FFmpeg ...",
-            "Lade FFmpeg herunter ...",
-            "Téléchargement de FFmpeg ...",
+            "Downloading FFmpeg…",
+            "Lade FFmpeg herunter…",
+            "Téléchargement de FFmpeg…",
         ),
         "setup.dl_named" => ("Downloading {}", "Lade {} herunter", "Téléchargement de {}"),
         "setup.install_done" => (
@@ -331,14 +331,14 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         ),
         "setup.updating_ytdlp" => ("Updating yt-dlp", "Aktualisiere yt-dlp", "Mise à jour de yt-dlp"),
         "setup.updating_ytdlp_status" => (
-            "Updating yt-dlp ...",
-            "Aktualisiere yt-dlp ...",
-            "Mise à jour de yt-dlp ...",
+            "Updating yt-dlp…",
+            "Aktualisiere yt-dlp…",
+            "Mise à jour de yt-dlp…",
         ),
         "setup.switch_channel" => (
-            "Switching yt-dlp to the '{}' channel ...",
-            "Wechsle yt-dlp auf den Kanal „{}“ ...",
-            "Passage de yt-dlp au canal « {} » ...",
+            "Switching yt-dlp to the “{}” channel…",
+            "Wechsle yt-dlp auf den Kanal „{}“…",
+            "Passage de yt-dlp au canal « {} »…",
         ),
         "setup.ytdlp_updated" => ("yt-dlp updated", "yt-dlp aktualisiert", "yt-dlp mis à jour"),
         "setup.ytdlp_updated_toast" => (
@@ -349,9 +349,9 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         "setup.update_error" => ("Update error: {}", "Update-Fehler: {}", "Erreur de mise à jour : {}"),
         "setup.dl_deno" => ("Downloading Deno", "Lade Deno herunter", "Téléchargement de Deno"),
         "setup.dl_deno_status" => (
-            "Downloading Deno ...",
-            "Lade Deno herunter ...",
-            "Téléchargement de Deno ...",
+            "Downloading Deno…",
+            "Lade Deno herunter…",
+            "Téléchargement de Deno…",
         ),
         "setup.deno_installed" => ("Deno installed", "Deno installiert", "Deno installé"),
         "setup.deno_installed_toast" => (
@@ -364,8 +364,8 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "Deno-Installationsfehler: {}",
             "Erreur d'installation de Deno : {}",
         ),
-        "setup.progress_pct" => ("{} ... {}% ({} MiB)", "{} ... {}% ({} MiB)", "{} ... {} % ({} Mio)"),
-        "setup.progress_plain" => ("{} ... {} MiB", "{} ... {} MiB", "{} ... {} Mio"),
+        "setup.progress_pct" => ("{} … {}% ({} MiB)", "{} … {} % ({} MiB)", "{} … {} % ({} Mio)"),
+        "setup.progress_plain" => ("{} … {} MiB", "{} … {} MiB", "{} … {} Mio"),
 
         // ---------------- info tab ----------------
         "info.subtitle" => (
@@ -387,9 +387,9 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         ),
         "info.f_vegas" => ("Vegas Pro", "Vegas Pro", "Vegas Pro"),
         "info.f_vegas_d" => (
-            "H.264/AAC preferred - directly compatible with Vegas Pro 23+",
-            "H.264/AAC bevorzugt - direkt kompatibel mit Vegas Pro 23+",
-            "H.264/AAC privilégiés - directement compatibles avec Vegas Pro 23+",
+            "H.264/AAC preferred – directly compatible with Vegas Pro 23+",
+            "H.264/AAC bevorzugt – direkt kompatibel mit Vegas Pro 23+",
+            "H.264/AAC privilégiés – directement compatibles avec Vegas Pro 23+",
         ),
         "info.f_audio" => ("Audio", "Audio", "Audio"),
         "info.f_audio_d" => (
@@ -399,9 +399,9 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         ),
         "info.f_quality" => ("Quality", "Qualität", "Qualité"),
         "info.f_quality_d" => (
-            "4K, 1440p, 1080p, 720p, 480p - with AV1 preference",
-            "4K, 1440p, 1080p, 720p, 480p - mit AV1-Präferenz",
-            "4K, 1440p, 1080p, 720p, 480p - avec préférence AV1",
+            "4K, 1440p, 1080p, 720p, 480p – with AV1 preference",
+            "4K, 1440p, 1080p, 720p, 480p – mit AV1-Präferenz",
+            "4K, 1440p, 1080p, 720p, 480p – avec préférence AV1",
         ),
         "info.f_sponsorblock" => ("SponsorBlock", "SponsorBlock", "SponsorBlock"),
         "info.f_sponsorblock_d" => (
@@ -417,7 +417,7 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         ),
         "info.f_hardware" => ("Hardware", "Hardware", "Matériel"),
         "info.f_hardware_d" => (
-            "NVIDIA NVENC, AMD AMF, Intel QSV, Auto-Detect",
+            "NVIDIA NVENC, AMD AMF, Intel QSV, auto-detect",
             "NVIDIA NVENC, AMD AMF, Intel QSV, Auto-Erkennung",
             "NVIDIA NVENC, AMD AMF, Intel QSV, détection automatique",
         ),
@@ -437,9 +437,9 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         // ---------------- updates ----------------
         "update.title" => ("Update available", "Update verfügbar", "Mise à jour disponible"),
         "update.body" => (
-            "Version {} is available - you are running {}.",
-            "Version {} ist verfügbar - du nutzt {}.",
-            "La version {} est disponible - vous utilisez la {}.",
+            "Version {} is available – you are running {}.",
+            "Version {} ist verfügbar – du nutzt {}.",
+            "La version {} est disponible – vous utilisez la {}.",
         ),
         "update.notes" => ("What's new", "Neuerungen", "Nouveautés"),
         "update.install" => ("Download & install", "Herunterladen & installieren", "Télécharger et installer"),
@@ -448,19 +448,19 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         "update.skip" => ("Skip this version", "Diese Version überspringen", "Ignorer cette version"),
         "update.downloading" => ("Downloading update", "Lade Update herunter", "Téléchargement de la mise à jour"),
         "update.installed" => (
-            "Update installed - restart to use version {}.",
-            "Update installiert - zum Verwenden von Version {} neu starten.",
-            "Mise à jour installée - redémarrez pour utiliser la version {}.",
+            "Update installed – restart to use version {}.",
+            "Update installiert – zum Verwenden von Version {} neu starten.",
+            "Mise à jour installée – redémarrez pour utiliser la version {}.",
         ),
         "update.restart" => ("Restart now", "Jetzt neu starten", "Redémarrer maintenant"),
         "update.failed" => ("Update failed: {}", "Update fehlgeschlagen: {}", "Échec de la mise à jour : {}"),
         "update.no_asset" => (
-            "This release has no verifiable download for your platform - please update manually from the release page.",
-            "Dieses Release enthält keinen überprüfbaren Download für deine Plattform - bitte manuell über die Release-Seite aktualisieren.",
-            "Cette version ne propose pas de téléchargement vérifiable pour votre plateforme - veuillez mettre à jour manuellement depuis la page de version.",
+            "This release has no verifiable download for your platform – please update manually from the release page.",
+            "Dieses Release enthält keinen überprüfbaren Download für deine Plattform – bitte manuell über die Release-Seite aktualisieren.",
+            "Cette version ne propose pas de téléchargement vérifiable pour votre plateforme – veuillez mettre à jour manuellement depuis la page de version.",
         ),
         "update.check_now" => ("⟳ Check for updates", "⟳ Nach Updates suchen", "⟳ Rechercher des mises à jour"),
-        "update.checking" => ("Checking for updates ...", "Suche nach Updates ...", "Recherche de mises à jour ..."),
+        "update.checking" => ("Checking for updates…", "Suche nach Updates…", "Recherche de mises à jour…"),
         "update.up_to_date" => (
             "You are running the latest version ({}).",
             "Du nutzt die neueste Version ({}).",
@@ -505,9 +505,9 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         ),
 
         // ---------------- quality options ----------------
-        "quality.best" => ("Best Quality (H.264)", "Beste Qualität (H.264)", "Meilleure qualité (H.264)"),
+        "quality.best" => ("Best quality (H.264)", "Beste Qualität (H.264)", "Meilleure qualité (H.264)"),
         "quality.best_av1" => (
-            "Best Quality (AV1 preferred)",
+            "Best quality (AV1 preferred)",
             "Beste Qualität (AV1 bevorzugt)",
             "Meilleure qualité (AV1 préféré)",
         ),
@@ -517,13 +517,13 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         "quality.720" => ("720p", "720p", "720p"),
         "quality.480" => ("480p", "480p", "480p"),
         "quality.audio_wav" => (
-            "Audio Only (WAV - Vegas/NLE)",
-            "Nur Audio (WAV - Vegas/NLE)",
-            "Audio seul (WAV - Vegas/NLE)",
+            "Audio only (WAV – Vegas/NLE)",
+            "Nur Audio (WAV – Vegas/NLE)",
+            "Audio seul (WAV – Vegas/NLE)",
         ),
-        "quality.audio" => ("Audio Only (MP3 320k)", "Nur Audio (MP3 320k)", "Audio seul (MP3 320k)"),
+        "quality.audio" => ("Audio only (MP3 320k)", "Nur Audio (MP3 320k)", "Audio seul (MP3 320k)"),
         "quality.audio_opus" => (
-            "Audio Only (Opus, small)",
+            "Audio only (Opus, small)",
             "Nur Audio (Opus, klein)",
             "Audio seul (Opus, léger)",
         ),
@@ -535,9 +535,9 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "Me demander (choisir le nom)",
         ),
         "conflictopt.rename" => (
-            "Auto-rename - Title (1).mp4",
-            "Automatisch umbenennen - Titel (1).mp4",
-            "Renommer automatiquement - Titre (1).mp4",
+            "Auto-rename – Title (1).mp4",
+            "Automatisch umbenennen – Titel (1).mp4",
+            "Renommer automatiquement – Titre (1).mp4",
         ),
         "conflictopt.overwrite" => (
             "Overwrite existing file",
@@ -558,7 +558,7 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "Firefox (recommandé sous Windows)",
         ),
         "cookies.cookiefile" => (
-            "Cookies File (cookies.txt)",
+            "Cookies file (cookies.txt)",
             "Cookies-Datei (cookies.txt)",
             "Fichier de cookies (cookies.txt)",
         ),
@@ -594,7 +594,7 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
 
         // ---------------- bitrate mode options ----------------
         "brmode.crf" => ("CRF / CQ", "CRF / CQ", "CRF / CQ"),
-        "brmode.custom" => ("Custom Bitrate", "Eigene Bitrate", "Débit personnalisé"),
+        "brmode.custom" => ("Custom bitrate", "Eigene Bitrate", "Débit personnalisé"),
 
         // ---------------- channel options ----------------
         "channel.stable" => ("Stable (recommended)", "Stable (empfohlen)", "Stable (recommandé)"),
@@ -617,8 +617,8 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         "codec.prores422" => ("ProRes 422", "ProRes 422", "ProRes 422"),
         "codec.prores422hq" => ("ProRes 422 HQ", "ProRes 422 HQ", "ProRes 422 HQ"),
         "codec.dnxhr_hq" => ("DNxHR HQ", "DNxHR HQ", "DNxHR HQ"),
-        "codec.youtube" => ("YouTube Export (H.264)", "YouTube-Export (H.264)", "Export YouTube (H.264)"),
-        "codec.youtube_av1" => ("YouTube Export (AV1)", "YouTube-Export (AV1)", "Export YouTube (AV1)"),
+        "codec.youtube" => ("YouTube export (H.264)", "YouTube-Export (H.264)", "Export YouTube (H.264)"),
+        "codec.youtube_av1" => ("YouTube export (AV1)", "YouTube-Export (AV1)", "Export YouTube (AV1)"),
         "codec.social" => ("Instagram / TikTok", "Instagram / TikTok", "Instagram / TikTok"),
         "codec.audio_mp3" => ("MP3 (320 kbps)", "MP3 (320 kbit/s)", "MP3 (320 kbit/s)"),
         "codec.audio_wav" => ("WAV (PCM 16-bit)", "WAV (PCM 16 Bit)", "WAV (PCM 16 bits)"),
@@ -630,9 +630,9 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "=== Téléchargement démarré ===",
         ),
         "dlw.warn_nojs" => (
-            "Warning: no JS runtime (Deno) found - YouTube often only offers 360p without one. Setup tab -> 'Install Deno'.",
-            "Warnung: Keine JS-Laufzeit (Deno) gefunden - ohne sie bietet YouTube oft nur 360p an. Reiter Einrichtung -> „Deno installieren“.",
-            "Avertissement : aucun moteur JS (Deno) détecté - sans lui, YouTube ne propose souvent que du 360p. Onglet Installation -> « Installer Deno ».",
+            "Warning: no JS runtime (Deno) found – YouTube often only offers 360p without one. Setup tab → “Install Deno”.",
+            "Warnung: Keine JS-Laufzeit (Deno) gefunden – ohne sie bietet YouTube oft nur 360p an. Tab „Einrichtung“ → „Deno installieren“.",
+            "Avertissement : aucun moteur JS (Deno) détecté – sans lui, YouTube ne propose souvent que du 360p. Onglet Installation → « Installer Deno ».",
         ),
         "dlw.note_nocookies" => (
             "Note: without cookies or a PO token, YouTube may withhold some HD formats.",
@@ -640,9 +640,9 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "Remarque : sans cookies ni jeton PO, YouTube peut retenir certains formats HD.",
         ),
         "dlw.warn_ig_old" => (
-            "Warning: yt-dlp {} is too old for Instagram (empty media response bug, #17074). Setup tab -> 'Update yt-dlp'.",
-            "Warnung: yt-dlp {} ist zu alt für Instagram (Bug „empty media response“, #17074). Reiter Einrichtung -> „yt-dlp aktualisieren“.",
-            "Avertissement : yt-dlp {} est trop ancien pour Instagram (bogue « empty media response », #17074). Onglet Installation -> « Mettre à jour yt-dlp ».",
+            "Warning: yt-dlp {} is too old for Instagram (empty media response bug, #17074). Setup tab → “Update yt-dlp”.",
+            "Warnung: yt-dlp {} ist zu alt für Instagram (Bug „empty media response“, #17074). Tab „Einrichtung“ → „yt-dlp aktualisieren“.",
+            "Avertissement : yt-dlp {} est trop ancien pour Instagram (bogue « empty media response », #17074). Onglet Installation → « Mettre à jour yt-dlp ».",
         ),
         "dlw.note_ig_cookies" => (
             "Note: Instagram often requires login cookies (cookies.txt is the most reliable).",
@@ -650,35 +650,35 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "Remarque : Instagram exige souvent des cookies de connexion (cookies.txt est le plus fiable).",
         ),
         "dlw.warn_ig_impersonate" => (
-            "Warning: browser impersonation is unavailable - Instagram usually blocks downloads without it.",
-            "Warnung: Browser-Impersonation ist nicht verfügbar - Instagram blockiert Downloads ohne sie meist.",
-            "Avertissement : l'impersonation du navigateur est indisponible - sans elle, Instagram bloque généralement les téléchargements.",
+            "Warning: browser impersonation is unavailable – Instagram usually blocks downloads without it.",
+            "Warnung: Browser-Impersonation ist nicht verfügbar – Instagram blockiert Downloads ohne sie meist.",
+            "Avertissement : l'impersonation du navigateur est indisponible – sans elle, Instagram bloque généralement les téléchargements.",
         ),
         "dlw.checking_target" => (
-            "Checking target file ...",
-            "Prüfe die Zieldatei ...",
-            "Vérification du fichier cible ...",
+            "Checking target file…",
+            "Prüfe die Zieldatei…",
+            "Vérification du fichier cible…",
         ),
         "dlw.no_target_name" => (
-            "Note: could not determine the target file name in advance - if a file with the same name exists, yt-dlp will skip the download.",
-            "Hinweis: Der Zieldateiname konnte nicht im Voraus ermittelt werden - existiert bereits eine Datei gleichen Namens, überspringt yt-dlp den Download.",
-            "Remarque : impossible de déterminer le nom du fichier cible à l'avance - si un fichier du même nom existe, yt-dlp ignorera le téléchargement.",
+            "Note: could not determine the target file name in advance – if a file with the same name exists, yt-dlp will skip the download.",
+            "Hinweis: Der Zieldateiname konnte nicht im Voraus ermittelt werden – existiert bereits eine Datei gleichen Namens, überspringt yt-dlp den Download.",
+            "Remarque : impossible de déterminer le nom du fichier cible à l'avance – si un fichier du même nom existe, yt-dlp ignorera le téléchargement.",
         ),
         "dlw.target_file" => ("Target file: {}", "Zieldatei: {}", "Fichier cible : {}"),
         "dlw.anon_name" => (
-            "Saving as \"{}\" - the uploader's name is left out of the file name.",
-            "Wird als „{}“ gespeichert - der Name des Uploaders kommt nicht in den Dateinamen.",
-            "Enregistré sous « {} » - le nom de l'auteur n'apparaît pas dans le nom du fichier.",
+            "Saving as \"{}\" – the uploader's name is left out of the file name.",
+            "Wird als „{}“ gespeichert – der Name des Uploaders kommt nicht in den Dateinamen.",
+            "Enregistré sous « {} » – le nom de l'auteur n'apparaît pas dans le nom du fichier.",
         ),
         "dlw.exists_saving_as" => (
-            "\"{}\" already exists - saving as \"{}\".",
-            "„{}“ existiert bereits - speichere als „{}“.",
-            "« {} » existe déjà - enregistrement sous « {} ».",
+            "\"{}\" already exists – saving as \"{}\".",
+            "„{}“ existiert bereits – speichere als „{}“.",
+            "« {} » existe déjà – enregistrement sous « {} ».",
         ),
         "dlw.waiting_decision" => (
-            "Waiting for your decision ...",
-            "Warte auf deine Entscheidung ...",
-            "En attente de votre décision ...",
+            "Waiting for your decision…",
+            "Warte auf deine Entscheidung…",
+            "En attente de votre décision…",
         ),
         "dlw.overwriting" => (
             "Overwriting the existing \"{}\".",
@@ -692,32 +692,32 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "\n=== Téléchargement annulé ===",
         ),
         "dlw.skipped_status" => (
-            "Skipped - file already exists",
-            "Übersprungen - Datei existiert bereits",
-            "Ignoré - le fichier existe déjà",
+            "Skipped – file already exists",
+            "Übersprungen – Datei existiert bereits",
+            "Ignoré – le fichier existe déjà",
         ),
         "dlw.skipped_log" => (
-            "\n=== Skipped - the existing file was kept ===",
-            "\n=== Übersprungen - die vorhandene Datei wurde behalten ===",
-            "\n=== Ignoré - le fichier existant a été conservé ===",
+            "\n=== Skipped – the existing file was kept ===",
+            "\n=== Übersprungen – die vorhandene Datei wurde behalten ===",
+            "\n=== Ignoré – le fichier existant a été conservé ===",
         ),
         "dlw.skipped_toast" => (
-            "Skipped - the existing file was kept",
-            "Übersprungen - die vorhandene Datei wurde behalten",
-            "Ignoré - le fichier existant a été conservé",
+            "Skipped – the existing file was kept",
+            "Übersprungen – die vorhandene Datei wurde behalten",
+            "Ignoré – le fichier existant a été conservé",
         ),
         "dlw.nothing_status" => (
-            "Nothing downloaded - file already exists",
-            "Nichts heruntergeladen - Datei existiert bereits",
-            "Rien téléchargé - le fichier existe déjà",
+            "Nothing downloaded – file already exists",
+            "Nichts heruntergeladen – Datei existiert bereits",
+            "Rien téléchargé – le fichier existe déjà",
         ),
         "dlw.nothing_log" => (
-            "\n=== Nothing downloaded - a file with this name already exists ===",
-            "\n=== Nichts heruntergeladen - eine Datei mit diesem Namen existiert bereits ===",
-            "\n=== Rien téléchargé - un fichier portant ce nom existe déjà ===",
+            "\n=== Nothing downloaded – a file with this name already exists ===",
+            "\n=== Nichts heruntergeladen – eine Datei mit diesem Namen existiert bereits ===",
+            "\n=== Rien téléchargé – un fichier portant ce nom existe déjà ===",
         ),
         "dlw.nothing_tip" => (
-            "Tip: set 'If file exists' to 'Ask me', 'Auto-rename' or 'Overwrite' to download it anyway.",
+            "Tip: set “If file exists” to “Ask me”, “Auto-rename” or “Overwrite” to download it anyway.",
             "Tipp: Stelle „Wenn die Datei existiert“ auf „Nachfragen“, „Automatisch umbenennen“ oder „Überschreiben“, um trotzdem herunterzuladen.",
             "Astuce : réglez « Si le fichier existe » sur « Me demander », « Renommer automatiquement » ou « Écraser » pour le télécharger quand même.",
         ),
@@ -736,7 +736,7 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         ),
         "dlw.tip_instagram" => (
             "Tip: known Instagram \"empty media response\" bug (yt-dlp #17074), fixed in {}. Update yt-dlp in the Setup tab.",
-            "Tipp: Bekannter Instagram-Bug „empty media response“ (yt-dlp #17074), behoben in {}. yt-dlp im Reiter Einrichtung aktualisieren.",
+            "Tipp: Bekannter Instagram-Bug „empty media response“ (yt-dlp #17074), behoben in {}. yt-dlp im Tab „Einrichtung“ aktualisieren.",
             "Astuce : bogue Instagram connu « empty media response » (yt-dlp #17074), corrigé dans {}. Mettez yt-dlp à jour dans l'onglet Installation.",
         ),
         "dlw.tip_formats" => (
@@ -745,25 +745,25 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "Astuce : le site a retenu des formats ou exige une connexion. Définissez des cookies (cookies.txt), installez Deno ou mettez yt-dlp à jour.",
         ),
         "dlw.retrying" => (
-            "Transfer was rejected mid-download - retrying without the web player clients (attempt {} of {})...",
-            "Übertragung wurde mittendrin abgewiesen - neuer Versuch ohne die Web-Player-Clients (Versuch {} von {})...",
-            "Transfert refusé en cours de route - nouvelle tentative sans les clients web (tentative {} sur {})...",
+            "Transfer was rejected mid-download – retrying without the web player clients (attempt {} of {})…",
+            "Übertragung wurde mittendrin abgewiesen – neuer Versuch ohne die Web-Player-Clients (Versuch {} von {})…",
+            "Transfert refusé en cours de route – nouvelle tentative sans les clients web (tentative {} sur {})…",
         ),
         "dlw.retrying_net" => (
-            "Connection gave out - fetching fresh links (attempt {} of {})...",
-            "Verbindung abgebrochen - hole frische Links (Versuch {} von {})...",
-            "Connexion interrompue - récupération de nouveaux liens (tentative {} sur {})...",
+            "Connection gave out – fetching fresh links (attempt {} of {})…",
+            "Verbindung abgebrochen – hole frische Links (Versuch {} von {})…",
+            "Connexion interrompue – récupération de nouveaux liens (tentative {} sur {})…",
         ),
-        "dlw.retry_status" => ("Retrying...", "Neuer Versuch...", "Nouvelle tentative..."),
+        "dlw.retry_status" => ("Retrying…", "Neuer Versuch…", "Nouvelle tentative…"),
         "dlw.tip_403" => (
             "Tip: YouTube rejected the transfer (403). This usually clears up on its own; cookies or a PO token make it rarer.",
             "Tipp: YouTube hat die Übertragung abgewiesen (403). Das legt sich meist von selbst; mit Cookies oder PO Token passiert es seltener.",
             "Astuce : YouTube a refusé le transfert (403). Cela se résout généralement tout seul ; des cookies ou un jeton PO le rendent plus rare.",
         ),
         "dlw.tip_nojs" => (
-            "Tip: no JS runtime detected. Setup tab -> 'Install Deno' (needed for the YouTube n-challenge).",
-            "Tipp: Keine JS-Laufzeit erkannt. Reiter Einrichtung -> „Deno installieren“ (nötig für die YouTube-n-Challenge).",
-            "Astuce : aucun moteur JS détecté. Onglet Installation -> « Installer Deno » (nécessaire pour le n-challenge YouTube).",
+            "Tip: no JS runtime detected. Setup tab → “Install Deno” (needed for the YouTube n-challenge).",
+            "Tipp: Keine JS-Laufzeit erkannt. Tab „Einrichtung“ → „Deno installieren“ (nötig für die YouTube-n-Challenge).",
+            "Astuce : aucun moteur JS détecté. Onglet Installation → « Installer Deno » (nécessaire pour le n-challenge YouTube).",
         ),
         "dlw.panic" => (
             "Error: internal download worker panic",
@@ -772,13 +772,13 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         ),
         "dlw.progress_status" => (
             "{}%  |  {}  |  ETA {}",
-            "{}%  |  {}  |  Restzeit {}",
+            "{} %  |  {}  |  Restzeit {}",
             "{} %  |  {}  |  Temps restant {}",
         ),
         "dlw.downloading_pct" => (
-            "Downloading ... {}%",
-            "Lade herunter ... {}%",
-            "Téléchargement ... {} %",
+            "Downloading… {}%",
+            "Lade herunter… {} %",
+            "Téléchargement… {} %",
         ),
 
         // ---------------- convert worker ----------------
@@ -788,12 +788,12 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "=== Conversion démarrée ===",
         ),
         "cvw.codec_audio" => (
-            "Codec:  {} -> {} (audio only)",
-            "Codec:  {} -> {} (nur Audio)",
-            "Codec :  {} -> {} (audio seul)",
+            "Codec:  {} → {} (audio only)",
+            "Codec:  {} → {} (nur Audio)",
+            "Codec :  {} → {} (audio seul)",
         ),
-        "cvw.codec" => ("Codec:  {} -> {}", "Codec:  {} -> {}", "Codec :  {} -> {}"),
-        "cvw.hw_auto" => ("HW:     auto -> {}", "HW:     auto -> {}", "Matériel : auto -> {}"),
+        "cvw.codec" => ("Codec:  {} → {}", "Codec:  {} → {}", "Codec :  {} → {}"),
+        "cvw.hw_auto" => ("HW:     auto → {}", "HW:     auto → {}", "Matériel : auto → {}"),
         "cvw.mode" => ("Mode:   {}", "Modus:  {}", "Mode :  {}"),
         "cvw.mode_custom" => ("Custom {}M", "Eigene {}M", "Personnalisé {}M"),
         "cvw.mode_crf" => ("CRF {}", "CRF {}", "CRF {}"),
@@ -801,14 +801,14 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         "cvw.color" => ("Color:  {}", "Farbe:  {}", "Couleur : {}"),
         "cvw.duration" => ("Duration: {}s", "Dauer: {}s", "Durée : {} s"),
         "cvw.converting_pct" => (
-            "Converting ... {}%  |  {}  |  {}  |  {} fps  |  ETA {}",
-            "Konvertiere ... {}%  |  {}  |  {}  |  {} fps  |  Restzeit {}",
-            "Conversion ... {} %  |  {}  |  {}  |  {} fps  |  Temps restant {}",
+            "Converting… {}%  |  {}  |  {}  |  {} fps  |  ETA {}",
+            "Konvertiere… {} %  |  {}  |  {}  |  {} fps  |  Restzeit {}",
+            "Conversion… {} %  |  {}  |  {}  |  {} fps  |  Temps restant {}",
         ),
         "cvw.converting_plain" => (
-            "Converting ...  |  {}  |  {}  |  {} fps",
-            "Konvertiere ...  |  {}  |  {}  |  {} fps",
-            "Conversion ...  |  {}  |  {}  |  {} fps",
+            "Converting …  |  {}  |  {}  |  {} fps",
+            "Konvertiere …  |  {}  |  {}  |  {} fps",
+            "Conversion …  |  {}  |  {}  |  {} fps",
         ),
         "cvw.cancelled_log" => (
             "\n=== Conversion cancelled ===",
@@ -845,9 +845,9 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         "common.log_save_failed" => ("Could not save the log: {}", "Log konnte nicht gespeichert werden: {}", "Impossible d'enregistrer le journal : {}"),
         "common.log_empty" => ("The log is empty", "Das Log ist leer", "Le journal est vide"),
         "common.shortcuts" => (
-            "Ctrl+1..5 switch tabs · Ctrl+Enter starts · Esc stops",
-            "Strg+1..5 wechselt Tabs · Strg+Enter startet · Esc stoppt",
-            "Ctrl+1..5 change d'onglet · Ctrl+Entrée démarre · Échap arrête",
+            "Ctrl+1–5 switch tabs · Ctrl+Enter starts · Esc stops",
+            "Strg+1–5 wechselt Tabs · Strg+Enter startet · Esc stoppt",
+            "Ctrl+1–5 change d'onglet · Ctrl+Entrée démarre · Échap arrête",
         ),
 
         // ---------------- 0.2.0: theme ----------------
@@ -861,7 +861,7 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         ),
 
         // ---------------- 0.2.0: download queue ----------------
-        "dl.add_queue" => ("➕ Add to queue", "➕ Zur Liste", "➕ Ajouter à la file"),
+        "dl.add_queue" => ("➕ Add to queue", "➕ Zur Warteschlange", "➕ Ajouter à la file"),
         "dl.add_queue_hint" => (
             "Queue this URL and clear the field, so the next one can be pasted right away.",
             "Diese URL vormerken und das Feld leeren, damit die nächste sofort eingefügt werden kann.",
@@ -869,24 +869,24 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         ),
         "dl.queue_title" => ("Queue", "Warteschlange", "File d'attente"),
         "dl.queue_empty" => (
-            "Nothing queued - Start simply downloads the URL above.",
-            "Nichts vorgemerkt - Start lädt einfach die URL oben.",
-            "File vide - Démarrer télécharge simplement l'URL ci-dessus.",
+            "Nothing queued – Start simply downloads the URL above.",
+            "Nichts vorgemerkt – Start lädt einfach die URL oben.",
+            "File vide – Démarrer télécharge simplement l'URL ci-dessus.",
         ),
-        "dl.queue_clear" => ("Clear queue", "Liste leeren", "Vider la file"),
+        "dl.queue_clear" => ("Clear queue", "Warteschlange leeren", "Vider la file"),
         "dl.queue_clear_done" => ("Remove finished", "Fertige entfernen", "Retirer les terminés"),
-        "dl.queue_added" => ("Queued - {} waiting", "Vorgemerkt - {} warten", "En file - {} en attente"),
+        "dl.queue_added" => ("Queued – {} waiting", "Vorgemerkt – {} warten", "En file – {} en attente"),
         "dl.queue_dupe" => (
             "That URL is already in the queue",
-            "Diese URL steht schon in der Liste",
+            "Diese URL steht schon in der Warteschlange",
             "Cette URL est déjà dans la file",
         ),
-        "dl.start_queue" => ("▶ Start queue ({})", "▶ Liste starten ({})", "▶ Lancer la file ({})"),
-        "dl.queue_running" => ("Queue: {} of {}", "Liste: {} von {}", "File : {} sur {}"),
+        "dl.start_queue" => ("▶ Start queue ({})", "▶ Warteschlange starten ({})", "▶ Lancer la file ({})"),
+        "dl.queue_running" => ("Queue: {} of {}", "Warteschlange: {} von {}", "File : {} sur {}"),
         "dl.queue_done" => (
-            "Queue finished - {} done, {} failed",
-            "Liste fertig - {} erledigt, {} fehlgeschlagen",
-            "File terminée - {} réussis, {} échoués",
+            "Queue finished – {} done, {} failed",
+            "Warteschlange fertig – {} erledigt, {} fehlgeschlagen",
+            "File terminée – {} réussis, {} échoués",
         ),
         "qs.pending" => ("waiting", "wartet", "en attente"),
         "qs.running" => ("running", "läuft", "en cours"),
@@ -905,9 +905,9 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         "dl.playlist_items_hint" => ("e.g. 1-10 or 3,5,7", "z. B. 1-10 oder 3,5,7", "p. ex. 1-10 ou 3,5,7"),
         "dl.rate_limit" => ("Speed limit", "Tempolimit", "Limite de débit"),
         "dl.rate_limit_hint" => (
-            "e.g. 2M - empty for full speed",
-            "z. B. 2M - leer für volles Tempo",
-            "p. ex. 2M - vide pour la vitesse maximale",
+            "e.g. 2M – empty for full speed",
+            "z. B. 2M – leer für volles Tempo",
+            "p. ex. 2M – vide pour la vitesse maximale",
         ),
         "toast.bad_rate" => (
             "The speed limit has to look like 2M or 500K.",
@@ -923,16 +923,16 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         // ---------------- 0.2.6: hardening ----------------
         "dlw.ytdlp_unsafe" => (
             "yt-dlp {} is too old to download safely: releases before {} let a website choose any file extension, including .exe. Please update yt-dlp in the Setup tab.",
-            "yt-dlp {} ist zu alt für sichere Downloads: Versionen vor {} lassen eine Webseite jede Dateiendung wählen, auch .exe. Bitte yt-dlp im Setup-Tab aktualisieren.",
-            "yt-dlp {} est trop ancien pour télécharger en sécurité : les versions antérieures à {} laissent un site choisir n'importe quelle extension, y compris .exe. Veuillez mettre à jour yt-dlp dans l'onglet Configuration.",
+            "yt-dlp {} ist zu alt für sichere Downloads: Versionen vor {} lassen eine Webseite jede Dateiendung wählen, auch .exe. Bitte yt-dlp im Tab „Einrichtung“ aktualisieren.",
+            "yt-dlp {} est trop ancien pour télécharger en sécurité : les versions antérieures à {} laissent un site choisir n'importe quelle extension, y compris .exe. Veuillez mettre à jour yt-dlp dans l'onglet Installation.",
         ),
 
         // ---------------- 0.2.5: whole channel ----------------
         "dl.channel" => ("Whole channel", "Ganzer Kanal", "Chaîne entière"),
         "dl.channel_hint" => (
-            "Enter a channel (@name or its URL) and every upload is downloaded in the best quality,              one folder per channel. Already downloaded videos are remembered in downloaded.txt,              so starting again only fetches new ones.",
-            "Kanal eingeben (@Name oder Kanal-URL) - alle Videos werden in bester Qualität geladen,              ein Ordner pro Kanal. Bereits geladene Videos merkt sich downloaded.txt,              ein erneuter Start lädt also nur neue.",
-            "Saisissez une chaîne (@nom ou son URL) : toutes les vidéos sont téléchargées en meilleure              qualité, un dossier par chaîne. Les vidéos déjà téléchargées sont notées dans              downloaded.txt, un nouveau lancement ne récupère donc que les nouvelles.",
+            "Enter a channel (@name or its URL) and every upload is downloaded in the best quality, one folder per channel. Already downloaded videos are remembered in downloaded.txt, so starting again only fetches new ones.",
+            "Kanal eingeben (@Name oder Kanal-URL) – alle Videos werden in bester Qualität geladen, ein Ordner pro Kanal. Bereits geladene Videos merkt sich downloaded.txt, ein erneuter Start lädt also nur neue.",
+            "Saisissez une chaîne (@nom ou son URL) : toutes les vidéos sont téléchargées en meilleure qualité, un dossier par chaîne. Les vidéos déjà téléchargées sont notées dans downloaded.txt, un nouveau lancement ne récupère donc que les nouvelles.",
         ),
         "dl.channel_url_hint" => (
             "@channelname or channel URL",
@@ -940,9 +940,9 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "@nomdelachaîne ou URL de la chaîne",
         ),
         "dl.channel_quality" => (
-            "Best available (MKV) - set by channel mode",
-            "Beste verfügbare (MKV) - durch Kanal-Modus festgelegt",
-            "Meilleure disponible (MKV) - fixée par le mode chaîne",
+            "Best available (MKV) – set by channel mode",
+            "Beste verfügbare (MKV) – durch Kanal-Modus festgelegt",
+            "Meilleure disponible (MKV) – fixée par le mode chaîne",
         ),
         "dl.channel_detail" => ("Whole channel (best, MKV)", "Ganzer Kanal (beste, MKV)", "Chaîne entière (meilleure, MKV)"),
         "toast.bad_channel" => (
@@ -956,9 +956,9 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "Mode chaîne : toutes les vidéos en meilleure qualité, un dossier par chaîne. Archive : {}",
         ),
         "dlw.channel_partial" => (
-            "Some videos of the channel could not be downloaded (e.g. members-only, private or an upcoming premiere) - see the log above. Everything else is saved; starting again only tries what is still missing.",
-            "Einige Videos des Kanals konnten nicht geladen werden (z. B. nur für Mitglieder, privat oder eine kommende Premiere) - siehe Log oben. Alles andere ist gespeichert; ein erneuter Start versucht nur, was noch fehlt.",
-            "Certaines vidéos de la chaîne n'ont pas pu être téléchargées (p. ex. réservées aux membres, privées ou une première à venir) - voir le journal ci-dessus. Tout le reste est enregistré ; un nouveau lancement ne tente que ce qui manque encore.",
+            "Some videos of the channel could not be downloaded (e.g. members-only, private or an upcoming premiere) – see the log above. Everything else is saved; starting again only tries what is still missing.",
+            "Einige Videos des Kanals konnten nicht geladen werden (z. B. nur für Mitglieder, privat oder eine kommende Premiere) – siehe Log oben. Alles andere ist gespeichert; ein erneuter Start versucht nur, was noch fehlt.",
+            "Certaines vidéos de la chaîne n'ont pas pu être téléchargées (p. ex. réservées aux membres, privées ou une première à venir) – voir le journal ci-dessus. Tout le reste est enregistré ; un nouveau lancement ne tente que ce qui manque encore.",
         ),
 
         // ---------------- 0.2.0: convert trim and media info ----------------
@@ -966,19 +966,19 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         "cv.trim_start" => ("From", "Von", "De"),
         "cv.trim_end" => ("To", "Bis", "À"),
         "cv.trim_hint" => (
-            "1:30 or 90 - leave both empty to convert the whole file",
-            "1:30 oder 90 - beide leer lassen für die ganze Datei",
-            "1:30 ou 90 - laissez les deux vides pour tout le fichier",
+            "1:30 or 90 – leave both empty to convert the whole file",
+            "1:30 oder 90 – beide leer lassen für die ganze Datei",
+            "1:30 ou 90 – laissez les deux vides pour tout le fichier",
         ),
         "cv.trim_bad" => (
             "Use timestamps like 1:30 or 0:01:30, and let the end come after the start.",
-            "Zeitangaben wie 1:30 oder 0:01:30 verwenden - das Ende muss nach dem Anfang liegen.",
+            "Zeitangaben wie 1:30 oder 0:01:30 verwenden – das Ende muss nach dem Anfang liegen.",
             "Utilisez des horodatages comme 1:30 ou 0:01:30, la fin devant suivre le début.",
         ),
         "cv.trim_end_of_file" => ("the end", "Ende", "la fin"),
         "cv.trim_active" => ("Keeps {} of the source", "Behält {} der Quelle", "Conserve {} de la source"),
         "cv.info" => ("Source file", "Quelldatei", "Fichier source"),
-        "cv.info_probing" => ("Reading the file ...", "Datei wird gelesen ...", "Lecture du fichier ..."),
+        "cv.info_probing" => ("Reading the file…", "Datei wird gelesen…", "Lecture du fichier…"),
         "cv.info_none" => (
             "FFprobe found no media streams in this file.",
             "FFprobe hat in dieser Datei keine Medienspuren gefunden.",
@@ -996,13 +996,13 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         "nav.history" => ("History", "Verlauf", "Historique"),
         "hist.subtitle" => (
             "Everything this app finished, newest first",
-            "Alles, was diese App abgeschlossen hat - das Neueste zuerst",
+            "Alles, was diese App abgeschlossen hat – das Neueste zuerst",
             "Tout ce que l'application a terminé, du plus récent au plus ancien",
         ),
         "hist.empty" => (
-            "Nothing here yet - finished downloads and conversions land in this list.",
-            "Noch nichts da - abgeschlossene Downloads und Konvertierungen landen in dieser Liste.",
-            "Rien pour l'instant - les téléchargements et conversions terminés arrivent dans cette liste.",
+            "Nothing here yet – finished downloads and conversions land in this list.",
+            "Noch nichts da – abgeschlossene Downloads und Konvertierungen landen in dieser Liste.",
+            "Rien pour l'instant – les téléchargements et conversions terminés arrivent dans cette liste.",
         ),
         "hist.clear" => ("Clear history", "Verlauf leeren", "Effacer l'historique"),
         "hist.missing" => ("file no longer there", "Datei nicht mehr vorhanden", "fichier introuvable"),
@@ -1027,27 +1027,27 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         // ---------------- 0.2.0: info tab additions ----------------
         "info.f_queue" => ("Queue", "Warteschlange", "File d'attente"),
         "info.f_queue_d" => (
-            "line up as many links as you like and let them run one after another",
-            "beliebig viele Links vormerken und nacheinander abarbeiten lassen",
-            "mettez autant de liens que vous voulez en file et laissez-les s'enchaîner",
+            "Line up as many links as you like and let them run one after another",
+            "Beliebig viele Links vormerken und nacheinander abarbeiten lassen",
+            "Mettez autant de liens que vous voulez en file et laissez-les s'enchaîner",
         ),
         "info.f_playlist" => ("Playlists", "Playlists", "Playlists"),
         "info.f_playlist_d" => (
-            "whole playlists or channels, optionally only a range of them",
-            "ganze Playlists oder Kanäle, auf Wunsch nur ein Ausschnitt",
-            "playlists ou chaînes entières, éventuellement une plage seulement",
+            "Whole playlists or channels, optionally only a range of them",
+            "Ganze Playlists oder Kanäle, auf Wunsch nur ein Ausschnitt",
+            "Playlists ou chaînes entières, éventuellement une plage seulement",
         ),
         "info.f_trim" => ("Trim", "Zuschneiden", "Découpe"),
         "info.f_trim_d" => (
-            "convert only the section between two timestamps",
-            "nur den Abschnitt zwischen zwei Zeitmarken konvertieren",
-            "convertir uniquement la section entre deux horodatages",
+            "Convert only the section between two timestamps",
+            "Nur den Abschnitt zwischen zwei Zeitmarken konvertieren",
+            "Convertir uniquement la section entre deux horodatages",
         ),
         "info.f_history" => ("History", "Verlauf", "Historique"),
         "info.f_history_d" => (
-            "find every finished file again, open it or reuse its link",
-            "jede fertige Datei wiederfinden, öffnen oder ihren Link erneut nutzen",
-            "retrouvez chaque fichier terminé, ouvrez-le ou réutilisez son lien",
+            "Find every finished file again, open it or reuse its link",
+            "Jede fertige Datei wiederfinden, öffnen oder ihren Link erneut nutzen",
+            "Retrouvez chaque fichier terminé, ouvrez-le ou réutilisez son lien",
         ),
 
         // Unknown key: surface it rather than rendering nothing.
@@ -1069,7 +1069,7 @@ mod tests {
     fn placeholders_are_filled_in_order() {
         assert_eq!(
             tf(Lang::En, "dlw.exists_saving_as", &["a.mp4", "a (1).mp4"]),
-            "\"a.mp4\" already exists - saving as \"a (1).mp4\"."
+            "\"a.mp4\" already exists – saving as \"a (1).mp4\"."
         );
     }
 
@@ -1078,7 +1078,7 @@ mod tests {
         // A file literally named "{}" must not swallow the second slot.
         assert_eq!(
             tf(Lang::En, "dlw.exists_saving_as", &["{}", "b.mp4"]),
-            "\"{}\" already exists - saving as \"b.mp4\"."
+            "\"{}\" already exists – saving as \"b.mp4\"."
         );
     }
 
