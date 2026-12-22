@@ -1,5 +1,6 @@
 //! The egui desktop UI (ported from VideoToolApp).
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::Child;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,6 +19,8 @@ use crate::download::{self, DlCtx};
 use crate::emit::Emitter;
 use crate::history;
 use crate::i18n::{self, Lang};
+use crate::sites;
+use crate::toolcheck::{self, Latest, Notice, Tool};
 use crate::types::{
     BinaryStatus, CheckKind, ConflictDecision, ConflictReq, DownloadOpts, MediaInfo, Outcome,
     QueueState, Task, UiMsg,
@@ -72,6 +75,16 @@ pub struct App {
     channel: String,
     /// "dark" or "light"; anything else is read as dark.
     theme: String,
+    /// Newest tool versions, once the check that runs on every start is back.
+    latest: Option<Latest>,
+    tools_checking: bool,
+    /// What `latest` means for the installed tools; recomputed when either
+    /// side changes rather than on every frame.
+    notices: Vec<Notice>,
+    /// False until the first frame has fitted a new window to the monitor.
+    window_fitted: bool,
+    /// Scripts whose system font has been requested already.
+    fonts_requested: Vec<Script>,
     /// Last title pushed to the window manager, so an unchanged one is not
     /// resent on every frame while a job runs.
     title: String,
@@ -154,6 +167,11 @@ pub struct App {
     // history
     history: Vec<history::Entry>,
     hist_filter: String,
+    /// Which history files are still on disk; `None` until first looked up.
+    /// Filled by a thread, because asking a sleeping disk or an unreachable
+    /// network share from the UI would freeze it.
+    hist_present: Option<HashSet<String>>,
+    hist_checked: Option<Instant>,
 
     // updates
     update_auto: bool,
@@ -177,13 +195,15 @@ enum UpdateUi {
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, bin: Binaries, config: Config) -> Self {
         let ctx = cc.egui_ctx.clone();
 
-        let bin = Arc::new(Binaries::new());
-        let config = Config::load(&bin.app_dir);
+        let bin = Arc::new(bin);
         let theme = config.get_str("theme", "dark");
         apply_style(&ctx, &theme);
+        if let Some(zoom) = config.get_value(ZOOM_KEY).and_then(|v| v.as_f64()) {
+            ctx.set_zoom_factor((zoom as f32).clamp(0.5, 3.0));
+        }
         let (tx, rx) = std::sync::mpsc::channel::<UiMsg>();
 
         let downloads = dirs::download_dir()
@@ -204,11 +224,16 @@ impl App {
             setup_busy: false,
             channel: config.get_str("ytdlp_channel", "stable"),
             theme: theme.clone(),
+            latest: None,
+            tools_checking: false,
+            notices: Vec::new(),
+            window_fitted: config.get_value(WINDOW_KEY).is_some(),
+            fonts_requested: Vec::new(),
             title: String::new(),
 
             dl_url: String::new(),
             dl_output: config.get_str("last_output_folder", &downloads),
-            dl_quality: config.get_str("last_quality", "best"),
+            dl_quality: startup_quality(&config.get_str("last_quality", "best")),
             dl_cookies: config.get_str("last_cookies", "none"),
             dl_cookiefile: config.get_str("cookies_file", ""),
             dl_conflict: config.get_str("conflict_mode", "ask"),
@@ -270,6 +295,8 @@ impl App {
 
             history: history::load(&config),
             hist_filter: "all".into(),
+            hist_present: None,
+            hist_checked: None,
 
             update_auto: config.get_bool("update_check", true),
             update_ui: UpdateUi::Idle,
@@ -288,6 +315,7 @@ impl App {
 
         // Drop the binary a previous update moved aside.
         update::cleanup_backup();
+        download::cleanup_leftovers(&app.bin.app_dir);
 
         // Asking yt-dlp and FFmpeg for their versions costs seconds - both
         // unpack themselves before they answer - and the answer only changes
@@ -297,6 +325,11 @@ impl App {
         match cached {
             Some(status) => app.apply_status(status),
             None => app.start_probe(),
+        }
+        app.start_tool_check();
+        for i in 0..app.history.len() {
+            let name = app.history[i].name.clone();
+            app.want_fonts_for(&name);
         }
         if app.update_auto {
             app.start_update_check(CheckKind::Automatic);
@@ -353,6 +386,67 @@ impl App {
             self.dl_impersonate = false;
         }
         self.status = status;
+        self.refresh_notices();
+    }
+
+    /// Looks up the newest yt-dlp, FFmpeg and Deno. Only reports, see
+    /// `toolcheck`.
+    fn start_tool_check(&mut self) {
+        if self.tools_checking {
+            return;
+        }
+        self.tools_checking = true;
+        let channel = self.channel.clone();
+        let em = self.emitter();
+        thread::spawn(move || {
+            em.send(UiMsg::ToolCheck(toolcheck::fetch(&channel)));
+        });
+    }
+
+    fn refresh_notices(&mut self) {
+        let unknown = Latest::default();
+        self.notices = toolcheck::notices(&self.status, self.latest.as_ref().unwrap_or(&unknown));
+    }
+
+    /// Loads the system font for scripts egui's own fonts do not cover, the
+    /// first time such text turns up. They are around 15 MB each, so a user
+    /// who never sees a Chinese title never pays for one.
+    fn want_fonts_for(&mut self, text: &str) {
+        if text.is_ascii() {
+            return;
+        }
+        for script in [Script::Cjk, Script::Hangul] {
+            if self.fonts_requested.contains(&script) || !text.chars().any(|c| script.has(c)) {
+                continue;
+            }
+            self.fonts_requested.push(script);
+            let em = self.emitter();
+            thread::spawn(move || {
+                let font = script.candidates().iter().find_map(|p| std::fs::read(p).ok());
+                if let Some(data) = font {
+                    em.send(UiMsg::Font(script.name(), data));
+                }
+            });
+        }
+    }
+
+    /// Re-reads which history files still exist, at most every few seconds.
+    fn refresh_history_files(&mut self) {
+        const EVERY: Duration = Duration::from_secs(5);
+        if self.hist_checked.is_some_and(|t| t.elapsed() < EVERY) {
+            return;
+        }
+        self.hist_checked = Some(Instant::now());
+        self.ctx.request_repaint_after(EVERY);
+        let paths: Vec<String> = self.history.iter().map(|e| e.path.clone()).collect();
+        let em = self.emitter();
+        thread::spawn(move || {
+            let present = paths
+                .into_iter()
+                .filter(|p| !p.is_empty() && Path::new(p).exists())
+                .collect();
+            em.send(UiMsg::FilesPresent(present));
+        });
     }
 
     fn start_update_check(&mut self, kind: CheckKind) {
@@ -447,6 +541,22 @@ impl App {
                     probe_cache_store(&mut self.config, &self.bin, &status);
                     self.apply_status(status);
                 }
+                UiMsg::ToolCheck(latest) => {
+                    self.tools_checking = false;
+                    self.latest = Some(latest);
+                    self.refresh_notices();
+                    let names: Vec<String> = self
+                        .notices
+                        .iter()
+                        .filter_map(|n| Some(format!("{} {}", n.tool.name(), n.newer.as_ref()?)))
+                        .collect();
+                    if !names.is_empty() {
+                        let msg = self.tf("tools.toast", &[&names.join(", ")]);
+                        self.toast(&msg, false);
+                    }
+                }
+                UiMsg::FilesPresent(present) => self.hist_present = Some(present),
+                UiMsg::Font(name, data) => add_fallback_font(&self.ctx, name, data),
                 UiMsg::Conflict(req) => {
                     self.conflict_name = req.suggestion.clone();
                     self.conflict_error = None;
@@ -502,14 +612,24 @@ impl App {
     }
 
     fn push_log(&mut self, task: Task, message: &str) {
+        self.want_fonts_for(message);
         let log = match task {
             Task::Download => &mut self.dl_log,
             Task::Convert => &mut self.cv_log,
         };
         for line in message.replace('\r', "").split('\n') {
-            log.push(line.to_string());
+            // A progress line takes the place of the one before it, so an hour
+            // of them does not push everything worth reading out of the log.
+            match log.last_mut() {
+                Some(last) if is_progress_line(line) && is_progress_line(last) => {
+                    *last = line.to_string();
+                }
+                _ => log.push(line.to_string()),
+            }
         }
-        if log.len() > MAX_LOG {
+        // Trimmed in batches: cutting one line off the front per new line
+        // would move the whole list every time.
+        if log.len() > MAX_LOG + MAX_LOG / 4 {
             let excess = log.len() - MAX_LOG;
             log.drain(0..excess);
         }
@@ -565,7 +685,7 @@ impl App {
                 }
             }
         } else {
-            url
+            sites::normalize_input(&url)
         };
         if !is_http_url(&url) {
             self.toast_key("toast.bad_url", true);
@@ -718,6 +838,7 @@ impl App {
             playlist_items: clean_playlist_items(&self.dl_playlist_items),
             rate_limit: self.dl_rate_limit.trim().to_string(),
             channel,
+            fixed_title: None,
         };
         // The worker ignores the preset for a channel run; the marker only
         // labels the history entry.
@@ -806,6 +927,7 @@ impl App {
         let params = ConvertParams {
             codec_key: self.cv_codec.clone(),
             hw_setting: self.cv_hw.clone(),
+            hw_detected: self.status.hw_backend.clone(),
             crf: self.cv_crf as i32,
             use_custom: self.cv_bitrate_mode == "custom",
             custom_br: self.cv_custom_br as i32,
@@ -924,6 +1046,12 @@ impl App {
             },
         );
         history::store(&mut self.config, &self.history);
+        // Just written, so it is there - no need to wait for the next look.
+        if let (Some(present), Some(path)) = (self.hist_present.as_mut(), path) {
+            present.insert(path.to_string_lossy().to_string());
+        }
+        let name = self.history[0].name.clone();
+        self.want_fonts_for(&name);
     }
 
     fn log_of(&self, task: Task) -> &[String] {
@@ -1130,12 +1258,31 @@ impl App {
             ui.add_space(16.0);
             let mut picked: Option<Lang> = None;
             let mut next_theme: Option<&str> = None;
+            let mut to_setup = false;
             let lang = self.lang;
             with_available_right(ui, |ui| {
                 let (yt_ok, yt) = (self.status.ytdlp_ok, &self.status.ytdlp_version);
                 let (ff_ok, ff) = (self.status.ffmpeg_ok, &self.status.ffmpeg_version);
                 chip(ui, "FFmpeg", ff_ok, if ff_ok { ff } else { "" });
                 chip(ui, "yt-dlp", yt_ok, if yt_ok { yt } else { "" });
+                if !self.notices.is_empty() {
+                    let unsafe_tool = self.notices.iter().any(|n| n.vulnerable);
+                    let (key, tone) = if unsafe_tool {
+                        ("tools.pill_unsafe", p.danger)
+                    } else {
+                        ("tools.pill", p.warn)
+                    };
+                    let hover: Vec<String> =
+                        self.notices.iter().map(|n| notice_text(lang, n)).collect();
+                    let text = i18n::tf(lang, key, &[&self.notices.len().to_string()]);
+                    if ui
+                        .button(RichText::new(text).size(12.0).color(tone))
+                        .on_hover_text(hover.join("\n"))
+                        .clicked()
+                    {
+                        to_setup = true;
+                    }
+                }
                 ui.add_space(8.0);
                 // The icon shows what a click switches to, not what is on.
                 let dark = self.theme != "light";
@@ -1165,6 +1312,9 @@ impl App {
                     .response
                     .on_hover_text(i18n::t(lang, "common.language"));
             });
+            if to_setup {
+                self.tab = TAB_SETUP;
+            }
             if let Some(l) = picked {
                 self.set_lang(l);
             }
@@ -1250,254 +1400,51 @@ impl App {
         });
     }
 
-    fn ui_download(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    fn ui_download(&mut self, ui: &mut egui::Ui, view_height: f32) {
+        let top = ui.cursor().top();
         page_header(ui, self.t("nav.download"), self.t("dl.subtitle"));
 
-        let lang = self.lang;
-        card().show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            section_title(ui, self.t("dl.source_quality"));
-            ui.horizontal(|ui| {
-                ui.label(self.t("dl.url"));
-                let hint = if self.dl_channel_mode {
-                    self.t("dl.channel_url_hint")
-                } else {
-                    self.t("dl.url_hint")
-                };
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.dl_url)
-                        .desired_width(f32::INFINITY)
-                        .hint_text(hint),
-                );
+        if ui.available_width() >= WIDE_LAYOUT {
+            // Room for everything side by side: nothing is folded away and
+            // the whole tab fits without scrolling.
+            ui.columns(2, |cols| {
+                card().show(&mut cols[0], |ui| {
+                    ui.set_min_width(ui.available_width());
+                    self.ui_dl_source(ui);
+                });
+                cols[0].add_space(6.0);
+                card().show(&mut cols[0], |ui| {
+                    ui.set_min_width(ui.available_width());
+                    self.ui_dl_folder(ui);
+                });
+                card().show(&mut cols[1], |ui| {
+                    ui.set_min_width(ui.available_width());
+                    section_title(ui, self.t("dl.advanced"));
+                    self.ui_dl_advanced(ui);
+                });
             });
-            ui.horizontal(|ui| {
-                if ui.button(self.t("dl.paste")).clicked() {
-                    if let Some(t) = clipboard_text() {
-                        self.dl_url = t;
-                    }
-                }
+        } else {
+            card().show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                self.ui_dl_source(ui);
+                ui.add_space(4.0);
+                let arrow = if self.dl_advanced { "▼" } else { "▶" };
                 if ui
-                    .button(self.t("dl.add_queue"))
-                    .on_hover_text(self.t("dl.add_queue_hint"))
-                    .clicked()
-                    && self.enqueue_typed_url()
-                {
-                    let waiting = self
-                        .dl_queue
-                        .iter()
-                        .filter(|i| i.state == QueueState::Pending)
-                        .count();
-                    let msg = self.tf("dl.queue_added", &[&waiting.to_string()]);
-                    self.toast(&msg, false);
-                }
-                ui.add_space(8.0);
-                let l_channel = self.t("dl.channel");
-                if ui
-                    .checkbox(&mut self.dl_channel_mode, l_channel)
-                    .on_hover_text(self.t("dl.channel_hint"))
-                    .changed()
-                {
-                    self.config.set_bool("channel_mode", self.dl_channel_mode);
-                }
-            });
-            ui.add_space(4.0);
-            egui::Grid::new("dl_opts")
-                .num_columns(2)
-                .spacing([12.0, 8.0])
-                .show(ui, |ui| {
-                    ui.label(self.t("dl.quality"));
-                    if self.dl_channel_mode {
-                        // The channel profile picks its own format; showing the
-                        // preset as usable would only suggest otherwise.
-                        ui.label(RichText::new(self.t("dl.channel_quality")).color(pal().muted));
-                    } else if combo(ui, lang, "dl_quality", &mut self.dl_quality, QUALITY_OPTIONS) {
-                        self.config.set_str("last_quality", &self.dl_quality);
-                    }
-                    ui.end_row();
-                    ui.label(self.t("dl.cookies"));
-                    if combo(ui, lang, "dl_cookies", &mut self.dl_cookies, COOKIES_OPTIONS) {
-                        self.config.set_str("last_cookies", &self.dl_cookies);
-                    }
-                    ui.end_row();
-                    ui.label(self.t("dl.conflict"));
-                    if combo(ui, lang, "dl_conflict", &mut self.dl_conflict, CONFLICT_OPTIONS) {
-                        self.config.set_str("conflict_mode", &self.dl_conflict);
-                    }
-                    ui.end_row();
-                });
-
-            if self.dl_cookies == "cookiefile" {
-                ui.horizontal(|ui| {
-                    ui.label(self.t("dl.cookiefile"));
-                    // Button before the field: a TextEdit sized to INFINITY
-                    // consumes the rest of the row and would push anything
-                    // after it past the right edge.
-                    if ui.button(self.t("common.choose")).clicked() {
-                        if let Some(p) = rfd::FileDialog::new()
-                            .add_filter("cookies", &["txt"])
-                            .pick_file()
-                        {
-                            self.dl_cookiefile = p.to_string_lossy().to_string();
-                            self.config.set_str("cookies_file", &self.dl_cookiefile);
-                        }
-                    }
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.dl_cookiefile)
-                            .desired_width(f32::INFINITY),
-                    );
-                });
-            }
-
-            ui.add_space(4.0);
-            let arrow = if self.dl_advanced { "▼" } else { "▶" };
-            if ui
-                .selectable_label(false, format!("{arrow} {}", self.t("dl.advanced")))
-                .clicked()
-            {
-                self.dl_advanced = !self.dl_advanced;
-            }
-            if self.dl_advanced {
-                ui.indent("adv", |ui| {
-                    // Labels are resolved up front: taking one straight from
-                    // `self` inside a call that also borrows a field mutably
-                    // would overlap the two borrows.
-                    let (impersonate_ok, l_impersonate) =
-                        (self.status.impersonate_ok, self.t("dl.impersonate"));
-                    if ui
-                        .add_enabled(
-                            impersonate_ok,
-                            egui::Checkbox::new(&mut self.dl_impersonate, l_impersonate),
-                        )
-                        .changed()
-                    {
-                        self.config.set_bool("impersonate", self.dl_impersonate);
-                    }
-                    let l_sponsorblock = self.t("dl.sponsorblock");
-                    if ui
-                        .checkbox(&mut self.dl_sponsorblock, l_sponsorblock)
-                        .changed()
-                    {
-                        self.config.set_bool("sponsorblock", self.dl_sponsorblock);
-                    }
-                    let l_embed = self.t("dl.embed");
-                    if ui.checkbox(&mut self.dl_embed, l_embed).changed() {
-                        self.config.set_bool("embed", self.dl_embed);
-                    }
-                    ui.horizontal(|ui| {
-                        let l_subs = self.t("dl.subs");
-                        if ui.checkbox(&mut self.dl_subs, l_subs).changed() {
-                            self.config.set_bool("subs", self.dl_subs);
-                        }
-                        ui.label(self.t("dl.subs_langs"));
-                        if ui
-                            .add(
-                                egui::TextEdit::singleline(&mut self.dl_subs_lang)
-                                    .desired_width(120.0),
-                            )
-                            .changed()
-                        {
-                            self.config.set_str("subs_lang", &self.dl_subs_lang);
-                        }
-                    });
-                    ui.horizontal(|ui| {
-                        let l_playlist = self.t("dl.playlist");
-                        let hint = self.t("dl.playlist_hint");
-                        if ui
-                            .checkbox(&mut self.dl_playlist, l_playlist)
-                            .on_hover_text(hint)
-                            .changed()
-                        {
-                            self.config.set_bool("playlist", self.dl_playlist);
-                        }
-                        ui.label(self.t("dl.playlist_items"));
-                        let items_hint = self.t("dl.playlist_items_hint");
-                        let playlist = self.dl_playlist;
-                        if ui
-                            .add_enabled(
-                                playlist,
-                                egui::TextEdit::singleline(&mut self.dl_playlist_items)
-                                    .desired_width(110.0)
-                                    .hint_text(items_hint),
-                            )
-                            .changed()
-                        {
-                            // Only a range ever reaches yt-dlp; anything else
-                            // the field collects is dropped as it is typed.
-                            self.dl_playlist_items = clean_playlist_items(&self.dl_playlist_items);
-                            self.config
-                                .set_str("playlist_items", &self.dl_playlist_items);
-                        }
-                        ui.add_space(8.0);
-                        ui.label(self.t("dl.rate_limit"));
-                        let rate_hint = self.t("dl.rate_limit_hint");
-                        if ui
-                            .add(
-                                egui::TextEdit::singleline(&mut self.dl_rate_limit)
-                                    .desired_width(90.0)
-                                    .hint_text(rate_hint),
-                            )
-                            .changed()
-                        {
-                            self.config.set_str("rate_limit", &self.dl_rate_limit);
-                        }
-                    });
-                    ui.horizontal(|ui| {
-                        let l_potoken = self.t("dl.potoken");
-                        if ui.checkbox(&mut self.dl_potoken, l_potoken).changed() {
-                            self.config.set_bool("potoken", self.dl_potoken);
-                        }
-                        ui.label(self.t("dl.provider_url"));
-                        let hint = self.t("dl.provider_hint");
-                        if ui
-                            .add(
-                                egui::TextEdit::singleline(&mut self.dl_potoken_url)
-                                    .desired_width(220.0)
-                                    .hint_text(hint),
-                            )
-                            .changed()
-                        {
-                            self.config.set_str("potoken_url", &self.dl_potoken_url);
-                        }
-                    });
-                });
-            }
-        });
-
-        ui.add_space(6.0);
-        card().show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            section_title(ui, self.t("dl.save_location"));
-            ui.horizontal(|ui| {
-                // Same ordering rule as above - these buttons used to be
-                // declared after the INFINITY-width field and were pushed
-                // out of the visible row entirely.
-                if ui
-                    .button(self.t("dl.choose_folder"))
-                    .on_hover_text(self.t("dl.choose_folder_hint"))
+                    .selectable_label(false, format!("{arrow} {}", self.t("dl.advanced")))
                     .clicked()
                 {
-                    let mut dlg = rfd::FileDialog::new().set_title(self.t("dl.choose_folder_title"));
-                    let current = Path::new(self.dl_output.trim());
-                    if current.is_dir() {
-                        dlg = dlg.set_directory(current);
-                    }
-                    if let Some(p) = dlg.pick_folder() {
-                        self.dl_output = p.to_string_lossy().to_string();
-                        self.config.set_str("last_output_folder", &self.dl_output);
-                    }
+                    self.dl_advanced = !self.dl_advanced;
                 }
-                if ui
-                    .button(self.t("dl.open_folder"))
-                    .on_hover_text(self.t("dl.open_folder_hint"))
-                    .clicked()
-                {
-                    open_folder(&self.dl_output);
+                if self.dl_advanced {
+                    ui.indent("adv", |ui| self.ui_dl_advanced(ui));
                 }
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.dl_output).desired_width(f32::INFINITY),
-                );
             });
-        });
+            ui.add_space(6.0);
+            card().show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                self.ui_dl_folder(ui);
+            });
+        }
 
         ui.add_space(6.0);
         self.ui_queue(ui);
@@ -1537,8 +1484,260 @@ impl App {
 
         ui.add_space(6.0);
         self.ui_log_toolbar(ui, Task::Download);
-        log_view(ui, "dl_log", &self.dl_log, 200.0, self.dark());
-        let _ = ctx;
+        let height = log_height(ui, top, view_height);
+        log_view(ui, "dl_log", &self.dl_log, height, self.dark());
+    }
+
+    /// Names the site a link belongs to, with a hint where one needs it.
+    fn ui_site_hint(&self, ui: &mut egui::Ui) {
+        if self.dl_channel_mode {
+            return;
+        }
+        let url = sites::normalize_input(&self.dl_url);
+        let Some(site) = sites::detect(&url) else {
+            return;
+        };
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(format!("✔ {}", site.name)).size(12.0).color(pal().success));
+            if let Some(tip) = site.tip {
+                ui.label(RichText::new(self.t(tip)).size(12.0).color(pal().muted));
+            }
+        });
+    }
+
+    fn ui_dl_source(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        section_title(ui, self.t("dl.source_quality"));
+        ui.horizontal(|ui| {
+            ui.label(self.t("dl.url"));
+            let hint = if self.dl_channel_mode {
+                self.t("dl.channel_url_hint")
+            } else {
+                self.t("dl.url_hint")
+            };
+            ui.add(
+                egui::TextEdit::singleline(&mut self.dl_url)
+                    .desired_width(f32::INFINITY)
+                    .hint_text(hint),
+            );
+        });
+        self.ui_site_hint(ui);
+        ui.horizontal(|ui| {
+            if ui.button(self.t("dl.paste")).clicked() {
+                if let Some(t) = clipboard_text() {
+                    self.dl_url = if self.dl_channel_mode { t } else { sites::normalize_input(&t) };
+                }
+            }
+            if ui
+                .button(self.t("dl.add_queue"))
+                .on_hover_text(self.t("dl.add_queue_hint"))
+                .clicked()
+                && self.enqueue_typed_url()
+            {
+                let waiting = self
+                    .dl_queue
+                    .iter()
+                    .filter(|i| i.state == QueueState::Pending)
+                    .count();
+                let msg = self.tf("dl.queue_added", &[&waiting.to_string()]);
+                self.toast(&msg, false);
+            }
+            ui.add_space(8.0);
+            let l_channel = self.t("dl.channel");
+            if ui
+                .checkbox(&mut self.dl_channel_mode, l_channel)
+                .on_hover_text(self.t("dl.channel_hint"))
+                .changed()
+            {
+                self.config.set_bool("channel_mode", self.dl_channel_mode);
+            }
+        });
+        ui.add_space(4.0);
+        egui::Grid::new("dl_opts")
+            .num_columns(2)
+            .spacing([12.0, 8.0])
+            .show(ui, |ui| {
+                ui.label(self.t("dl.quality"));
+                if self.dl_channel_mode {
+                    // The channel profile picks its own format; showing the
+                    // preset as usable would only suggest otherwise.
+                    ui.label(RichText::new(self.t("dl.channel_quality")).color(pal().muted));
+                } else if combo(ui, lang, "dl_quality", &mut self.dl_quality, QUALITY_OPTIONS) {
+                    self.config.set_str("last_quality", &self.dl_quality);
+                }
+                ui.end_row();
+                ui.label(self.t("dl.cookies"));
+                if combo(ui, lang, "dl_cookies", &mut self.dl_cookies, COOKIES_OPTIONS) {
+                    self.config.set_str("last_cookies", &self.dl_cookies);
+                }
+                ui.end_row();
+                ui.label(self.t("dl.conflict"));
+                if combo(ui, lang, "dl_conflict", &mut self.dl_conflict, CONFLICT_OPTIONS) {
+                    self.config.set_str("conflict_mode", &self.dl_conflict);
+                }
+                ui.end_row();
+            });
+
+        if self.dl_cookies == "cookiefile" {
+            ui.horizontal(|ui| {
+                ui.label(self.t("dl.cookiefile"));
+                // Button before the field: a TextEdit sized to INFINITY
+                // consumes the rest of the row and would push anything
+                // after it past the right edge.
+                if ui.button(self.t("common.choose")).clicked() {
+                    if let Some(p) = rfd::FileDialog::new()
+                        .add_filter("cookies", &["txt"])
+                        .pick_file()
+                    {
+                        self.dl_cookiefile = p.to_string_lossy().to_string();
+                        self.config.set_str("cookies_file", &self.dl_cookiefile);
+                    }
+                }
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.dl_cookiefile)
+                        .desired_width(f32::INFINITY),
+                );
+            });
+        }
+
+    }
+
+    fn ui_dl_advanced(&mut self, ui: &mut egui::Ui) {
+        // Labels are resolved up front: taking one straight from
+        // `self` inside a call that also borrows a field mutably
+        // would overlap the two borrows.
+        let (impersonate_ok, l_impersonate) =
+            (self.status.impersonate_ok, self.t("dl.impersonate"));
+        if ui
+            .add_enabled(
+                impersonate_ok,
+                egui::Checkbox::new(&mut self.dl_impersonate, l_impersonate),
+            )
+            .changed()
+        {
+            self.config.set_bool("impersonate", self.dl_impersonate);
+        }
+        let l_sponsorblock = self.t("dl.sponsorblock");
+        if ui
+            .checkbox(&mut self.dl_sponsorblock, l_sponsorblock)
+            .changed()
+        {
+            self.config.set_bool("sponsorblock", self.dl_sponsorblock);
+        }
+        let l_embed = self.t("dl.embed");
+        if ui.checkbox(&mut self.dl_embed, l_embed).changed() {
+            self.config.set_bool("embed", self.dl_embed);
+        }
+        ui.horizontal_wrapped(|ui| {
+            let l_subs = self.t("dl.subs");
+            if ui.checkbox(&mut self.dl_subs, l_subs).changed() {
+                self.config.set_bool("subs", self.dl_subs);
+            }
+            ui.label(self.t("dl.subs_langs"));
+            if ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.dl_subs_lang)
+                        .desired_width(120.0),
+                )
+                .changed()
+            {
+                self.config.set_str("subs_lang", &self.dl_subs_lang);
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            let l_playlist = self.t("dl.playlist");
+            let hint = self.t("dl.playlist_hint");
+            if ui
+                .checkbox(&mut self.dl_playlist, l_playlist)
+                .on_hover_text(hint)
+                .changed()
+            {
+                self.config.set_bool("playlist", self.dl_playlist);
+            }
+            ui.label(self.t("dl.playlist_items"));
+            let items_hint = self.t("dl.playlist_items_hint");
+            let playlist = self.dl_playlist;
+            if ui
+                .add_enabled(
+                    playlist,
+                    egui::TextEdit::singleline(&mut self.dl_playlist_items)
+                        .desired_width(110.0)
+                        .hint_text(items_hint),
+                )
+                .changed()
+            {
+                // Only a range ever reaches yt-dlp; anything else
+                // the field collects is dropped as it is typed.
+                self.dl_playlist_items = clean_playlist_items(&self.dl_playlist_items);
+                self.config
+                    .set_str("playlist_items", &self.dl_playlist_items);
+            }
+            ui.add_space(8.0);
+            ui.label(self.t("dl.rate_limit"));
+            let rate_hint = self.t("dl.rate_limit_hint");
+            if ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.dl_rate_limit)
+                        .desired_width(90.0)
+                        .hint_text(rate_hint),
+                )
+                .changed()
+            {
+                self.config.set_str("rate_limit", &self.dl_rate_limit);
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            let l_potoken = self.t("dl.potoken");
+            if ui.checkbox(&mut self.dl_potoken, l_potoken).changed() {
+                self.config.set_bool("potoken", self.dl_potoken);
+            }
+            ui.label(self.t("dl.provider_url"));
+            let hint = self.t("dl.provider_hint");
+            if ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.dl_potoken_url)
+                        .desired_width(220.0)
+                        .hint_text(hint),
+                )
+                .changed()
+            {
+                self.config.set_str("potoken_url", &self.dl_potoken_url);
+            }
+        });
+    }
+
+    fn ui_dl_folder(&mut self, ui: &mut egui::Ui) {
+        section_title(ui, self.t("dl.save_location"));
+        ui.horizontal(|ui| {
+            // Same ordering rule as above - these buttons used to be
+            // declared after the INFINITY-width field and were pushed
+            // out of the visible row entirely.
+            if ui
+                .button(self.t("dl.choose_folder"))
+                .on_hover_text(self.t("dl.choose_folder_hint"))
+                .clicked()
+            {
+                let mut dlg = rfd::FileDialog::new().set_title(self.t("dl.choose_folder_title"));
+                let current = Path::new(self.dl_output.trim());
+                if current.is_dir() {
+                    dlg = dlg.set_directory(current);
+                }
+                if let Some(p) = dlg.pick_folder() {
+                    self.dl_output = p.to_string_lossy().to_string();
+                    self.config.set_str("last_output_folder", &self.dl_output);
+                }
+            }
+            if ui
+                .button(self.t("dl.open_folder"))
+                .on_hover_text(self.t("dl.open_folder_hint"))
+                .clicked()
+            {
+                open_folder(&self.dl_output);
+            }
+            ui.add(
+                egui::TextEdit::singleline(&mut self.dl_output).desired_width(f32::INFINITY),
+            );
+        });
     }
 
     /// The queue list. Hidden entirely while nothing is lined up, so the tab
@@ -1656,10 +1855,64 @@ impl App {
         });
     }
 
-    fn ui_convert(&mut self, ui: &mut egui::Ui, _ctx: &egui::Context) {
+    fn ui_convert(&mut self, ui: &mut egui::Ui, view_height: f32) {
+        let top = ui.cursor().top();
         page_header(ui, self.t("nav.convert"), self.t("cv.subtitle"));
 
-        let lang = self.lang;
+        if ui.available_width() >= WIDE_LAYOUT {
+            ui.columns(2, |cols| {
+                self.ui_cv_files(&mut cols[0]);
+                card().show(&mut cols[1], |ui| {
+                    ui.set_min_width(ui.available_width());
+                    self.ui_cv_options(ui);
+                });
+            });
+        } else {
+            self.ui_cv_files(ui);
+            ui.add_space(6.0);
+            card().show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                self.ui_cv_options(ui);
+            });
+        }
+
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(!self.cv_busy, primary_button(self.t("cv.start")))
+                .clicked()
+            {
+                self.spawn_convert();
+            }
+            if ui
+                .add_enabled(self.cv_busy, egui::Button::new(self.t("common.stop")))
+                .clicked()
+            {
+                self.stop_convert();
+            }
+            // Only meaningful once something has actually been written.
+            let done = !self.cv_last_output.is_empty();
+            if ui
+                .add_enabled(done, egui::Button::new(self.t("cv.open_output")))
+                .clicked()
+            {
+                if let Some(parent) = Path::new(&self.cv_last_output).parent() {
+                    open_folder(&parent.to_string_lossy());
+                }
+            }
+            ui.label(&self.cv_status);
+        });
+        if let Some(p) = self.cv_progress {
+            ui.add(egui::ProgressBar::new(p).desired_height(6.0).fill(accent()));
+        }
+
+        ui.add_space(6.0);
+        self.ui_log_toolbar(ui, Task::Convert);
+        let height = log_height(ui, top, view_height);
+        log_view(ui, "cv_log", &self.cv_log, height, self.dark());
+    }
+
+    fn ui_cv_files(&mut self, ui: &mut egui::Ui) {
         let mut probe = false;
         ui.horizontal(|ui| {
             ui.label(self.t("cv.input"));
@@ -1728,162 +1981,128 @@ impl App {
             ui.add(egui::TextEdit::singleline(&mut self.cv_output).desired_width(f32::INFINITY));
         });
 
-        ui.add_space(6.0);
-        card().show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            egui::Grid::new("cv_opts")
-                .num_columns(2)
-                .spacing([12.0, 8.0])
-                .show(ui, |ui| {
-                    ui.label(self.t("cv.category"));
-                    if combo(ui, lang, "cv_cat", &mut self.cv_category, CATEGORY_OPTIONS) {
-                        let opts = codec_options(&self.cv_category);
-                        self.cv_codec = opts[0].0.into();
-                    }
-                    ui.end_row();
-                    ui.label(self.t("cv.codec"));
-                    combo(
-                        ui,
-                        lang,
-                        "cv_codec",
-                        &mut self.cv_codec,
-                        codec_options(&self.cv_category),
-                    );
-                    ui.end_row();
-                    ui.label(self.t("cv.hardware"));
-                    combo(ui, lang, "cv_hw", &mut self.cv_hw, HW_OPTIONS);
-                    ui.end_row();
-                    ui.label(self.t("cv.bitrate_mode"));
-                    combo(
-                        ui,
-                        lang,
-                        "cv_brmode",
-                        &mut self.cv_bitrate_mode,
-                        BITRATE_MODE_OPTIONS,
-                    );
-                    ui.end_row();
-                });
+    }
 
-            let audio_only = util::convert_audio_ext(&self.cv_codec).is_some();
-            if let Some(hint) = codec_hint(&self.cv_codec, audio_only) {
-                ui.label(
-                    RichText::new(self.t(hint))
-                        .color(pal().warn)
-                        .size(11.0),
-                );
-            }
-
-            if !audio_only {
-                if self.cv_bitrate_mode == "custom" {
-                    let l_mbps = self.t("cv.mbps");
-                    ui.add(
-                        egui::Slider::new(&mut self.cv_custom_br, 2.0..=200.0)
-                            .text(l_mbps)
-                            .integer(),
-                    );
-                    ui.horizontal(|ui| {
-                        for b in [8.0, 20.0, 50.0, 100.0] {
-                            if ui.button(format!("{}M", b as i32)).clicked() {
-                                self.cv_custom_br = b;
-                            }
-                        }
-                    });
-                } else {
-                    let l_crf = self.t("cv.crf");
-                    ui.add(
-                        egui::Slider::new(&mut self.cv_crf, 15.0..=30.0)
-                            .text(l_crf)
-                            .integer(),
-                    );
+    fn ui_cv_options(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        egui::Grid::new("cv_opts")
+            .num_columns(2)
+            .spacing([12.0, 8.0])
+            .show(ui, |ui| {
+                ui.label(self.t("cv.category"));
+                if combo(ui, lang, "cv_cat", &mut self.cv_category, CATEGORY_OPTIONS) {
+                    let opts = codec_options(&self.cv_category);
+                    self.cv_codec = opts[0].0.into();
                 }
-            }
-            let l_color = self.t("cv.preserve_color");
-            ui.checkbox(&mut self.cv_preserve_color, l_color);
-
-            ui.add_space(4.0);
-            ui.horizontal(|ui| {
-                section_title(ui, self.t("cv.trim"));
-                ui.label(self.t("cv.trim_start"));
-                let hint = self.t("cv.trim_hint");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.cv_trim_start)
-                        .desired_width(80.0)
-                        .hint_text("0:00"),
+                ui.end_row();
+                ui.label(self.t("cv.codec"));
+                combo(
+                    ui,
+                    lang,
+                    "cv_codec",
+                    &mut self.cv_codec,
+                    codec_options(&self.cv_category),
                 );
-                ui.label(self.t("cv.trim_end"));
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.cv_trim_end)
-                        .desired_width(80.0)
-                        .hint_text("1:30"),
-                )
-                .on_hover_text(hint);
+                ui.end_row();
+                ui.label(self.t("cv.hardware"));
+                combo(ui, lang, "cv_hw", &mut self.cv_hw, HW_OPTIONS);
+                ui.end_row();
+                ui.label(self.t("cv.bitrate_mode"));
+                combo(
+                    ui,
+                    lang,
+                    "cv_brmode",
+                    &mut self.cv_bitrate_mode,
+                    BITRATE_MODE_OPTIONS,
+                );
+                ui.end_row();
             });
-            // Says what the fields currently mean, including when they say
-            // nothing usable yet.
-            let (text, color) = match self.trim_bounds() {
-                Some((None, None)) => (String::new(), pal().muted),
-                Some((start, end)) => {
-                    let from = util::format_clock(start.unwrap_or(0.0));
-                    let to = end
-                        .map(util::format_clock)
-                        .unwrap_or_else(|| self.t("cv.trim_end_of_file").to_string());
-                    let span = match (start, end) {
-                        (s, Some(e)) => util::format_clock(e - s.unwrap_or(0.0)),
-                        _ => format!("{from} -> {to}"),
-                    };
-                    (self.tf("cv.trim_active", &[&span]), pal().muted)
-                }
-                None => (
-                    self.t("cv.trim_bad").to_string(),
-                    pal().danger,
-                ),
-            };
-            if !text.is_empty() {
-                ui.label(RichText::new(text).size(11.0).color(color));
-            }
 
-            if let Some(estimate) = self.output_estimate() {
-                ui.label(
-                    RichText::new(self.tf("cv.estimate", &[&estimate]))
-                        .size(11.0)
-                        .color(pal().muted),
-                );
-            }
-        });
-
-        ui.add_space(6.0);
-        ui.horizontal(|ui| {
-            if ui
-                .add_enabled(!self.cv_busy, primary_button(self.t("cv.start")))
-                .clicked()
-            {
-                self.spawn_convert();
-            }
-            if ui
-                .add_enabled(self.cv_busy, egui::Button::new(self.t("common.stop")))
-                .clicked()
-            {
-                self.stop_convert();
-            }
-            // Only meaningful once something has actually been written.
-            let done = !self.cv_last_output.is_empty();
-            if ui
-                .add_enabled(done, egui::Button::new(self.t("cv.open_output")))
-                .clicked()
-            {
-                if let Some(parent) = Path::new(&self.cv_last_output).parent() {
-                    open_folder(&parent.to_string_lossy());
-                }
-            }
-            ui.label(&self.cv_status);
-        });
-        if let Some(p) = self.cv_progress {
-            ui.add(egui::ProgressBar::new(p).desired_height(6.0).fill(accent()));
+        let audio_only = util::convert_audio_ext(&self.cv_codec).is_some();
+        if let Some(hint) = codec_hint(&self.cv_codec, audio_only) {
+            ui.label(
+                RichText::new(self.t(hint))
+                    .color(pal().warn)
+                    .size(11.0),
+            );
         }
 
-        ui.add_space(6.0);
-        self.ui_log_toolbar(ui, Task::Convert);
-        log_view(ui, "cv_log", &self.cv_log, 240.0, self.dark());
+        if !audio_only {
+            if self.cv_bitrate_mode == "custom" {
+                let l_mbps = self.t("cv.mbps");
+                ui.add(
+                    egui::Slider::new(&mut self.cv_custom_br, 2.0..=200.0)
+                        .text(l_mbps)
+                        .integer(),
+                );
+                ui.horizontal(|ui| {
+                    for b in [8.0, 20.0, 50.0, 100.0] {
+                        if ui.button(format!("{}M", b as i32)).clicked() {
+                            self.cv_custom_br = b;
+                        }
+                    }
+                });
+            } else {
+                let l_crf = self.t("cv.crf");
+                ui.add(
+                    egui::Slider::new(&mut self.cv_crf, 15.0..=30.0)
+                        .text(l_crf)
+                        .integer(),
+                );
+            }
+        }
+        let l_color = self.t("cv.preserve_color");
+        ui.checkbox(&mut self.cv_preserve_color, l_color);
+
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            section_title(ui, self.t("cv.trim"));
+            ui.label(self.t("cv.trim_start"));
+            let hint = self.t("cv.trim_hint");
+            ui.add(
+                egui::TextEdit::singleline(&mut self.cv_trim_start)
+                    .desired_width(80.0)
+                    .hint_text("0:00"),
+            );
+            ui.label(self.t("cv.trim_end"));
+            ui.add(
+                egui::TextEdit::singleline(&mut self.cv_trim_end)
+                    .desired_width(80.0)
+                    .hint_text("1:30"),
+            )
+            .on_hover_text(hint);
+        });
+        // Says what the fields currently mean, including when they say
+        // nothing usable yet.
+        let (text, color) = match self.trim_bounds() {
+            Some((None, None)) => (String::new(), pal().muted),
+            Some((start, end)) => {
+                let from = util::format_clock(start.unwrap_or(0.0));
+                let to = end
+                    .map(util::format_clock)
+                    .unwrap_or_else(|| self.t("cv.trim_end_of_file").to_string());
+                let span = match (start, end) {
+                    (s, Some(e)) => util::format_clock(e - s.unwrap_or(0.0)),
+                    _ => format!("{from} -> {to}"),
+                };
+                (self.tf("cv.trim_active", &[&span]), pal().muted)
+            }
+            None => (
+                self.t("cv.trim_bad").to_string(),
+                pal().danger,
+            ),
+        };
+        if !text.is_empty() {
+            ui.label(RichText::new(text).size(11.0).color(color));
+        }
+
+        if let Some(estimate) = self.output_estimate() {
+            ui.label(
+                RichText::new(self.tf("cv.estimate", &[&estimate]))
+                    .size(11.0)
+                    .color(pal().muted),
+            );
+        }
     }
 
     /// What ffprobe found in the chosen input, once it has answered.
@@ -1967,6 +2186,7 @@ impl App {
             ui.set_min_width(ui.available_width());
             status_row(
                 ui,
+                notice_of(lang, &self.notices, Tool::YtDlp),
                 "yt-dlp",
                 self.status.ytdlp_ok,
                 if self.status.ytdlp_ok {
@@ -1977,6 +2197,7 @@ impl App {
             );
             status_row(
                 ui,
+                notice_of(lang, &self.notices, Tool::Ffmpeg),
                 "FFmpeg",
                 self.status.ffmpeg_ok,
                 if self.status.ffmpeg_ok {
@@ -1987,6 +2208,7 @@ impl App {
             );
             status_row(
                 ui,
+                notice_of(lang, &self.notices, Tool::Deno),
                 self.t("setup.deno"),
                 self.status.deno_ok,
                 if self.status.deno_ok {
@@ -1995,6 +2217,13 @@ impl App {
                     missing
                 },
             );
+            let state = match &self.latest {
+                _ if self.tools_checking => "tools.checking",
+                Some(l) if !l.complete() => "tools.incomplete",
+                Some(_) if self.notices.is_empty() => "tools.current",
+                _ => "tools.available",
+            };
+            ui.label(RichText::new(self.t(state)).size(12.0).color(pal().muted));
             ui.horizontal(|ui| {
                 ui.label(RichText::new(self.t("setup.bin_path")).strong());
                 ui.label(
@@ -2019,6 +2248,7 @@ impl App {
             ui.label(self.t("setup.channel"));
             if combo(ui, lang, "channel", &mut self.channel, CHANNEL_OPTIONS) {
                 self.config.set_str("ytdlp_channel", &self.channel);
+                self.start_tool_check();
             }
             if ui
                 .add_enabled(idle, egui::Button::new(self.t("setup.update_ytdlp")))
@@ -2042,6 +2272,7 @@ impl App {
                 .clicked()
             {
                 self.start_probe();
+                self.start_tool_check();
             }
         });
         if self.setup_busy {
@@ -2068,6 +2299,20 @@ impl App {
             ui.horizontal(|ui| {
                 section_title(ui, self.t("setup.appearance"));
                 combo(ui, lang, "theme", &mut theme, THEME_OPTIONS);
+                ui.add_space(8.0);
+                ui.label(self.t("setup.zoom")).on_hover_text(self.t("setup.zoom_hint"));
+                let zoom = self.ctx.zoom_factor();
+                egui::ComboBox::from_id_salt("zoom")
+                    .selected_text(format!("{:.0} %", zoom * 100.0))
+                    .width(80.0)
+                    .show_ui(ui, |ui| {
+                        for percent in [80, 90, 100, 110, 125, 150, 175, 200] {
+                            let on = (zoom * 100.0).round() as i32 == percent;
+                            if ui.selectable_label(on, format!("{percent} %")).clicked() {
+                                self.ctx.set_zoom_factor(percent as f32 / 100.0);
+                            }
+                        }
+                    });
             });
         });
         self.set_theme(&theme);
@@ -2117,6 +2362,7 @@ impl App {
 
     fn ui_history(&mut self, ui: &mut egui::Ui) {
         page_header(ui, self.t("nav.history"), self.t("hist.subtitle"));
+        self.refresh_history_files();
 
         let lang = self.lang;
         let matches_filter = |e: &history::Entry, filter: &str| match filter {
@@ -2178,15 +2424,28 @@ impl App {
         let mut reuse: Option<String> = None;
         let mut remove: Option<usize> = None;
 
-        egui::ScrollArea::vertical()
-            .id_salt("history")
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
+        let on_disk = |entry: &history::Entry| {
+            !entry.path.is_empty()
+                && self.hist_present.as_ref().is_none_or(|p| p.contains(&entry.path))
+        };
+        // Every card has the same height, so one that is scrolled out of view
+        // only has to reserve its space.
+        let mut card_height: Option<f32> = None;
+        ui.scope(|ui| {
                 for (i, entry) in self.history.iter().enumerate() {
                     if !matches_filter(entry, &self.hist_filter) {
                         continue;
                     }
-                    card().show(ui, |ui| {
+                    if let Some(height) = card_height {
+                        let size = egui::vec2(ui.available_width(), height);
+                        let slot = egui::Rect::from_min_size(ui.cursor().min, size);
+                        if !ui.is_rect_visible(slot) {
+                            ui.allocate_exact_size(size, egui::Sense::hover());
+                            ui.add_space(2.0);
+                            continue;
+                        }
+                    }
+                    let shown = card().show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(entry.kind.icon()).color(accent()));
@@ -2217,7 +2476,7 @@ impl App {
                                 {
                                     copy = Some(entry.path.clone());
                                 }
-                                let exists = entry.exists();
+                                let exists = on_disk(entry);
                                 if ui
                                     .add_enabled(exists, egui::Button::new("📂").small())
                                     .on_hover_text(i18n::t(lang, "common.open_folder"))
@@ -2241,7 +2500,7 @@ impl App {
                                 }
                             });
                         });
-                        ui.horizontal_wrapped(|ui| {
+                        ui.horizontal(|ui| {
                             let dim = pal().muted;
                             if !entry.detail.is_empty() {
                                 ui.label(RichText::new(&entry.detail).size(11.0).color(dim));
@@ -2252,7 +2511,7 @@ impl App {
                                     .size(11.0)
                                     .color(dim),
                             );
-                            if !entry.path.is_empty() && !entry.exists() {
+                            if !entry.path.is_empty() && !on_disk(entry) {
                                 ui.label(RichText::new("·").size(11.0).color(dim));
                                 ui.label(
                                     RichText::new(i18n::t(lang, "hist.missing"))
@@ -2262,6 +2521,7 @@ impl App {
                             }
                         });
                     });
+                    card_height = Some(shown.response.rect.height());
                     ui.add_space(2.0);
                 }
             });
@@ -2397,6 +2657,53 @@ impl App {
         if title != self.title {
             self.title = title.clone();
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
+        }
+    }
+
+    /// Fits a first-time window to the monitor, then remembers its size.
+    ///
+    /// Sizes are kept in points at 100 % interface zoom, which is what the
+    /// window is created with on the next start.
+    fn sync_window(&mut self, ctx: &egui::Context) {
+        let zoom = ctx.zoom_factor();
+        let (monitor, inner, outer, maximized, minimized) = ctx.input(|i| {
+            let v = i.viewport();
+            (v.monitor_size, v.inner_rect, v.outer_rect, v.maximized, v.minimized)
+        });
+        if !self.window_fitted {
+            let Some(monitor) = monitor.filter(|m| m.x > 0.0) else {
+                return;
+            };
+            self.window_fitted = true;
+            let size = fitted_size(monitor * zoom) / zoom;
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+            if let Some(outer) = outer {
+                // Grow around the centre; the title bar comes on top.
+                let bar = egui::vec2(0.0, 32.0);
+                let pos = outer.center() - (size + bar) / 2.0;
+                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+            }
+            return;
+        }
+        if (zoom - 1.0).abs() > 0.001 || self.config.get_value(ZOOM_KEY).is_some() {
+            let rounded = (zoom as f64 * 100.0).round() / 100.0;
+            self.config.set_value(ZOOM_KEY, rounded.into());
+        }
+        if minimized == Some(true) {
+            return;
+        }
+        let maximized = maximized == Some(true);
+        let old = WindowState::load(&self.config);
+        let size = match (maximized, inner) {
+            // The size to return to is the one from before maximizing.
+            (true, _) | (_, None) => old.as_ref().map(|w| (w.width, w.height)),
+            (false, Some(r)) => {
+                let s = r.size() * zoom;
+                Some((s.x.round(), s.y.round()))
+            }
+        };
+        if let Some((width, height)) = size.filter(|(w, h)| *w >= 300.0 && *h >= 200.0) {
+            WindowState { width, height, maximized }.store(&mut self.config);
         }
     }
 
@@ -2660,6 +2967,7 @@ impl eframe::App for App {
         self.drain();
         self.handle_shortcuts(ctx);
         self.sync_title(ctx);
+        self.sync_window(ctx);
 
         let p = pal();
         let chrome = |x: i8, y: i8| {
@@ -2685,11 +2993,13 @@ impl eframe::App for App {
                     .inner_margin(egui::Margin::symmetric(28, 22)),
             )
             .show(ui, |ui| {
+            let view_height = ui.available_height();
             egui::ScrollArea::vertical()
+                .id_salt(self.tab)
                 .auto_shrink([false, false])
                 .show(ui, |ui| match self.tab {
-                    TAB_DOWNLOAD => self.ui_download(ui, ctx),
-                    TAB_CONVERT => self.ui_convert(ui, ctx),
+                    TAB_DOWNLOAD => self.ui_download(ui, view_height),
+                    TAB_CONVERT => self.ui_convert(ui, view_height),
                     TAB_HISTORY => self.ui_history(ui),
                     TAB_SETUP => self.ui_setup(ui),
                     _ => self.ui_info(ui),
@@ -2702,10 +3012,6 @@ impl eframe::App for App {
 
         // Coalesced write of anything the frame changed.
         self.config.flush(false);
-
-        if self.dl_busy || self.cv_busy {
-            ctx.request_repaint_after(Duration::from_millis(120));
-        }
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
@@ -2714,6 +3020,151 @@ impl eframe::App for App {
 }
 
 // ---------------- free helpers ----------------
+
+/// Quality preset a new session starts with.
+///
+/// A video preset is remembered. Audio only is a one-off choice: carried over,
+/// it would silently turn the next video into an MP3.
+fn startup_quality(last: &str) -> String {
+    let known = QUALITY_OPTIONS.iter().any(|(value, _)| *value == last);
+    if known && util::audio_ext_by_quality(last).is_none() {
+        last.to_string()
+    } else {
+        "best".to_string()
+    }
+}
+
+const WINDOW_KEY: &str = "window";
+const ZOOM_KEY: &str = "ui_zoom";
+
+/// Content width from which the settings sit in two columns.
+const WIDE_LAYOUT: f32 = 1000.0;
+
+/// Shortest log worth showing; below this the tab scrolls instead.
+const MIN_LOG_HEIGHT: f32 = 180.0;
+
+/// Size of the window as the user left it, in points at 100 % zoom.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct WindowState {
+    pub width: f32,
+    pub height: f32,
+    pub maximized: bool,
+}
+
+impl WindowState {
+    pub fn load(config: &Config) -> Option<Self> {
+        let state: Self = serde_json::from_value(config.get_value(WINDOW_KEY)?.clone()).ok()?;
+        (state.width.is_finite() && state.height.is_finite()).then_some(state)
+    }
+
+    fn store(&self, config: &mut Config) {
+        if let Ok(value) = serde_json::to_value(self) {
+            config.set_value(WINDOW_KEY, value);
+        }
+    }
+}
+
+/// First-start window size: big enough for every setting plus a useful log,
+/// but always clear of the taskbar on a small monitor.
+fn fitted_size(monitor: egui::Vec2) -> egui::Vec2 {
+    egui::vec2(1500.0, 1080.0).min(monitor * egui::vec2(0.92, 0.84))
+}
+
+/// Height left for the log once everything above it is laid out.
+///
+/// Measured from the top of the content, not of the window: the latter moves
+/// while scrolling, and the log would grow as one scrolls towards it.
+fn log_height(ui: &egui::Ui, content_top: f32, view_height: f32) -> f32 {
+    const FRAME: f32 = 26.0;
+    let used = ui.cursor().top() - content_top;
+    (view_height - used - FRAME).max(MIN_LOG_HEIGHT)
+}
+
+/// A yt-dlp or ffmpeg line that merely updates the previous one.
+fn is_progress_line(line: &str) -> bool {
+    (line.starts_with("download:") && line.contains('|')) || line.starts_with("frame=")
+}
+
+fn notice_text(lang: Lang, notice: &Notice) -> String {
+    let name = notice.tool.name();
+    match (&notice.newer, notice.vulnerable) {
+        (Some(v), true) => i18n::tf(lang, "tools.unsafe_newer", &[name, v]),
+        (None, true) => i18n::tf(lang, "tools.unsafe", &[name]),
+        (Some(v), false) => i18n::tf(lang, "tools.newer", &[name, v]),
+        (None, false) => String::new(),
+    }
+}
+
+fn notice_of(lang: Lang, notices: &[Notice], tool: Tool) -> Option<(String, Color32)> {
+    let n = notices.iter().find(|n| n.tool == tool)?;
+    let tone = if n.vulnerable { pal().danger } else { pal().warn };
+    Some((notice_text(lang, n), tone))
+}
+
+/// Scripts egui's bundled fonts cannot draw but video titles often use.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Script {
+    /// Chinese characters and Japanese kana.
+    Cjk,
+    Hangul,
+}
+
+impl Script {
+    fn has(self, c: char) -> bool {
+        match self {
+            Script::Cjk => matches!(c as u32, 0x3000..=0x30FF | 0x3400..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF),
+            Script::Hangul => matches!(c as u32, 0x1100..=0x11FF | 0x3130..=0x318F | 0xAC00..=0xD7AF),
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Script::Cjk => "system-cjk",
+            Script::Hangul => "system-hangul",
+        }
+    }
+
+    /// Fonts the operating systems ship, best match first.
+    fn candidates(self) -> Vec<PathBuf> {
+        let windows = std::env::var_os("SystemRoot")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
+            .join("Fonts");
+        let (win, other): (&[&str], &[&str]) = match self {
+            Script::Cjk => (
+                &["msyh.ttc", "simsun.ttc", "YuGothR.ttc"],
+                &[
+                    "/System/Library/Fonts/PingFang.ttc",
+                    "/System/Library/Fonts/STHeiti Light.ttc",
+                    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                    "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+                ],
+            ),
+            Script::Hangul => (
+                &["malgun.ttf"],
+                &[
+                    "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+                    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                    "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+                ],
+            ),
+        };
+        if cfg!(windows) {
+            win.iter().map(|f| windows.join(f)).collect()
+        } else {
+            other.iter().map(PathBuf::from).collect()
+        }
+    }
+}
+
+/// Adds a font behind the existing ones, so it only fills their gaps.
+fn add_fallback_font(ctx: &egui::Context, name: &str, data: Vec<u8>) {
+    use egui::epaint::text::{FontInsert, FontPriority, InsertFontFamily};
+    let families = [egui::FontFamily::Proportional, egui::FontFamily::Monospace]
+        .map(|family| InsertFontFamily { family, priority: FontPriority::Lowest })
+        .to_vec();
+    ctx.add_font(FontInsert::new(name, egui::FontData::from_owned(data), families));
+}
 
 /// Every colour the UI uses, per theme. Widgets, cards, chips and toasts all
 /// read from here, so a light theme can never inherit a colour that was only
@@ -3132,8 +3583,8 @@ fn chip(ui: &mut egui::Ui, name: &str, ok: bool, value: &str) {
         });
 }
 
-fn status_row(ui: &mut egui::Ui, label: &str, ok: bool, value: &str) {
-    ui.horizontal(|ui| {
+fn status_row(ui: &mut egui::Ui, notice: Option<(String, Color32)>, label: &str, ok: bool, value: &str) {
+    ui.horizontal_wrapped(|ui| {
         let mark = if ok { "✔" } else { "✖" };
         let color = if ok {
             pal().success
@@ -3143,6 +3594,9 @@ fn status_row(ui: &mut egui::Ui, label: &str, ok: bool, value: &str) {
         ui.label(RichText::new(mark).color(color));
         ui.label(RichText::new(label).strong());
         ui.label(RichText::new(value).color(pal().muted));
+        if let Some((text, tone)) = notice {
+            ui.label(RichText::new(text).color(tone));
+        }
     });
 }
 
@@ -3391,6 +3845,41 @@ mod tests {
         assert!(!is_http_url("file:///etc/passwd"));
         assert!(!is_http_url("example.com/v"));
         assert!(!is_http_url(""));
+    }
+
+    #[test]
+    fn an_audio_preset_does_not_survive_a_restart() {
+        for audio in ["audio", "audio_wav", "audio_opus", "no-such-preset", ""] {
+            assert_eq!(startup_quality(audio), "best", "{audio}");
+        }
+        for video in ["best", "best_av1", "2160", "1080"] {
+            assert_eq!(startup_quality(video), video);
+        }
+    }
+
+    #[test]
+    fn a_first_window_fits_every_monitor() {
+        // 4K at 150 %: the full layout, no resizing needed.
+        assert_eq!(fitted_size(egui::vec2(2560.0, 1440.0)), egui::vec2(1500.0, 1080.0));
+        // A small laptop: inside the screen, taskbar included.
+        let small = fitted_size(egui::vec2(1366.0, 768.0));
+        assert!(small.x < 1366.0 && small.y < 700.0, "{small:?}");
+    }
+
+    #[test]
+    fn only_progress_lines_replace_each_other() {
+        assert!(is_progress_line("download: 12.0%| 3MiB/s|00:10"));
+        assert!(is_progress_line("frame=  120 fps=60 q=20"));
+        assert!(!is_progress_line("[download] Destination: a|b.mp4"));
+        assert!(!is_progress_line("ERROR: frame= broken"));
+    }
+
+    #[test]
+    fn titles_ask_for_the_font_their_script_needs() {
+        assert!("小小水手".chars().all(|c| Script::Cjk.has(c)));
+        assert!("カタカナ".chars().all(|c| Script::Cjk.has(c)));
+        assert!("한국어".chars().all(|c| Script::Hangul.has(c)));
+        assert!(!"Größe – é".chars().any(|c| Script::Cjk.has(c) || Script::Hangul.has(c)));
     }
 
     #[test]

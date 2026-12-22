@@ -1,6 +1,7 @@
 //! Thin wrapper for sending UI messages from worker threads and waking egui.
 
 use std::sync::mpsc::Sender;
+use std::time::Duration;
 
 use eframe::egui;
 
@@ -18,8 +19,18 @@ impl Emitter {
     }
 
     pub fn send(&self, msg: UiMsg) {
+        // Running output arrives in bursts; gathering it for a moment draws
+        // one frame per burst rather than one per line.
+        let burst = matches!(
+            msg,
+            UiMsg::Log(..) | UiMsg::Progress(..) | UiMsg::Status(..) | UiMsg::SetupLog(_) | UiMsg::UpdateStatus(_)
+        );
         let _ = self.tx.send(msg);
-        self.ctx.request_repaint();
+        if burst {
+            self.ctx.request_repaint_after(Duration::from_millis(50));
+        } else {
+            self.ctx.request_repaint();
+        }
     }
 
     pub fn log(&self, task: Task, line: impl Into<String>) {

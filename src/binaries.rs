@@ -191,20 +191,32 @@ impl Binaries {
         }
     }
 
+    /// The hardware encoder that really runs on this machine.
+    ///
+    /// ffmpeg's `-encoders` lists what was compiled in, and the bundled build
+    /// has all of them - going by that list, every PC "had" an NVIDIA card. A
+    /// three-frame test encode asks the driver instead.
     pub fn detect_hw_encoder(&self) -> String {
-        if let Some((true, out)) = self.run_capture(&self.ffmpeg_path(), &["-hide_banner", "-encoders"]) {
-            let lo = out.to_lowercase();
-            if lo.contains("h264_nvenc") {
-                return "nvidia".into();
-            }
-            if lo.contains("h264_qsv") {
-                return "intel".into();
-            }
-            if lo.contains("h264_amf") {
-                return "amd".into();
-            }
-        }
-        "cpu".into()
+        let ffmpeg = self.ffmpeg_path();
+        let works = &|encoder: &str| {
+            let args = [
+                "-hide_banner", "-v", "error", "-f", "lavfi", "-i", "color=black:s=640x360:r=30",
+                "-frames:v", "3", "-pix_fmt", "nv12", "-c:v", encoder, "-f", "null", "-",
+            ];
+            matches!(self.run_capture(&ffmpeg, &args), Some((true, _)))
+        };
+        thread::scope(|s| {
+            [("nvidia", "h264_nvenc"), ("intel", "h264_qsv"), ("amd", "h264_amf")]
+                .map(|(name, encoder)| (name, s.spawn(move || works(encoder))))
+                .into_iter()
+                // Every thread is joined; the first one that worked wins.
+                .fold(None, |found, (name, probe)| {
+                    let ok = probe.join().unwrap_or(false);
+                    found.or(ok.then_some(name))
+                })
+                .unwrap_or("cpu")
+                .into()
+        })
     }
 
     pub fn supports_impersonation(&self) -> bool {
@@ -435,6 +447,8 @@ pub struct ReleaseAsset {
     pub size: u64,
     /// Lowercase hex sha-256.
     pub sha256: String,
+    /// Upload day as "YYYYMMDD", empty when unknown.
+    pub day: String,
 }
 
 /// The sha-256 GitHub reports in an asset's `digest` field, if it is usable.
@@ -470,9 +484,32 @@ fn github_release_assets(api_url: &str) -> Result<Vec<ReleaseAsset>, String> {
                 url: a["browser_download_url"].as_str()?.to_string(),
                 size: a["size"].as_u64().unwrap_or(0),
                 sha256: asset_sha256(a)?,
+                day: a["updated_at"]
+                    .as_str()
+                    .and_then(|t| t.get(..10))
+                    .map(|d| d.replace('-', ""))
+                    .filter(|d| d.len() == 8 && d.bytes().all(|b| b.is_ascii_digit()))
+                    .unwrap_or_default(),
             })
         })
         .collect())
+}
+
+/// Release branch and build day of the FFmpeg build `install_ffmpeg` would
+/// fetch now. The Windows builds stand in for the version elsewhere.
+pub fn latest_ffmpeg_build() -> Result<(String, String), String> {
+    let assets = github_release_assets(FFMPEG_API)?;
+    let asset = pick_ffmpeg_asset(&assets, "win64").ok_or("no FFmpeg build found")?;
+    let branch = asset
+        .name
+        .strip_prefix("ffmpeg-n")
+        .and_then(|n| n.split_once("-latest-"))
+        .map(|(ver, _)| ver.to_string())
+        .ok_or("unexpected FFmpeg build name")?;
+    if asset.day.is_empty() {
+        return Err("the FFmpeg build has no date".into());
+    }
+    Ok((branch, asset.day.clone()))
 }
 
 /// Downloads `asset` to `target` and checks it against its digest.
@@ -723,6 +760,7 @@ fn extract_named(zip_path: &PathBuf, target: &PathBuf, name: &str) -> Result<(),
         }
         let base = member
             .name()
+            .map_err(|e| e.to_string())?
             .to_lowercase()
             .trim_end_matches(['/', '\\'])
             .rsplit(['/', '\\'])
@@ -772,6 +810,7 @@ mod tests {
             url: format!("https://example.com/{name}"),
             size: 1,
             sha256: "0".repeat(64),
+            day: "20261221".into(),
         }
     }
 

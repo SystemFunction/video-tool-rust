@@ -1,19 +1,22 @@
 //! yt-dlp command building and the download worker (ported from _run_download).
 
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use regex::Regex;
 
 use crate::binaries::Binaries;
 use crate::consts::{ANON_NAME_HOSTS, IMPERSONATE_AUTO_HOSTS, YTDLP_INSTAGRAM_FIX, YTDLP_MIN_SAFE};
+use crate::douyin;
 use crate::emit::Emitter;
 use crate::i18n::{t, tf, Lang};
+use crate::sites;
 use crate::types::{ConflictDecision, ConflictReq, DownloadOpts, Outcome, Task, UiMsg};
 use crate::util;
 
@@ -232,6 +235,8 @@ pub fn build_download_cmd(
             // it filled none.
             tmpl.push("%(playlist_title,playlist_id,uploader|Playlist)s");
             tmpl.push("%(playlist_index)s - %(title).150B.%(ext)s");
+        } else if let Some(title) = &opts.fixed_title {
+            tmpl.push(format!("{}.%(ext)s", util::escape_outtmpl(title)));
         } else {
             tmpl.push("%(title).200B.%(ext)s");
         }
@@ -337,7 +342,9 @@ pub fn build_download_cmd(
         ));
     }
 
-    if opts.embed {
+    // A bare media URL has no thumbnail or chapters, and its "title" is a piece
+    // of the URL - nothing worth writing into the file.
+    if opts.embed && opts.fixed_title.is_none() {
         // WAV has no container slot for cover art - yt-dlp aborts the whole
         // postprocessing chain with "Supported filetypes for thumbnail
         // embedding are: ..." if we ask for it anyway.
@@ -374,10 +381,7 @@ pub fn build_download_cmd(
     // Anti-bot impersonation (auto-enabled for hard hosts).
     let mut impersonate = opts.impersonate;
     if !impersonate && opts.impersonate_available {
-        let lo = url.to_lowercase();
-        if IMPERSONATE_AUTO_HOSTS.iter().any(|h| lo.contains(h)) {
-            impersonate = true;
-        }
+        impersonate = sites::host_in(url, IMPERSONATE_AUTO_HOSTS);
     }
     if impersonate {
         base.push("--impersonate".into());
@@ -406,8 +410,7 @@ pub fn build_download_cmd(
 /// The number is drawn once per download so the pre-flight name probe and the
 /// download itself agree on the target.
 fn anon_outtmpl(url: &str, out_dir: &str) -> Option<(String, String)> {
-    let lo = url.to_lowercase();
-    if !ANON_NAME_HOSTS.iter().any(|h| lo.contains(h)) {
+    if !sites::host_in(url, ANON_NAME_HOSTS) {
         return None;
     }
     let stem = util::pick_anon_stem(Path::new(out_dir));
@@ -425,7 +428,67 @@ fn spawn(bin: &Binaries, args: &[String]) -> Command {
     cmd
 }
 
-/// Resolves the file yt-dlp *would* write (via --print filename), or None.
+/// How long the media URLs of a name probe are trusted. They live for hours,
+/// but a dialog left open over lunch should not start with stale ones.
+const INFO_MAX_AGE: Duration = Duration::from_secs(10 * 60);
+
+/// What the name probe already extracted, kept for the download that follows.
+///
+/// Extraction takes most of the time before a download starts (about ten
+/// seconds on YouTube), and the probe used to throw it away only for the real
+/// run to do it all again. The file can carry session cookies, so it is
+/// removed as soon as this value goes away.
+struct ProbedInfo {
+    path: PathBuf,
+    taken: Instant,
+}
+
+impl ProbedInfo {
+    fn new(bin: &Binaries) -> Self {
+        let n = REPORT_SEQ.fetch_add(1, Ordering::Relaxed);
+        let path = bin.app_dir.join(format!("info-{}-{n}.json", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        ProbedInfo { path, taken: Instant::now() }
+    }
+
+    fn usable(&self) -> bool {
+        self.taken.elapsed() < INFO_MAX_AGE
+            && std::fs::metadata(&self.path).is_ok_and(|m| m.len() > 0)
+    }
+
+    /// Takes the place of the URL on the command line.
+    fn argument(&self) -> String {
+        format!("--load-info-json={}", self.path.to_string_lossy())
+    }
+}
+
+impl Drop for ProbedInfo {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+/// Removes hand-over files a crashed earlier session left behind. The age
+/// limit keeps a second running instance out of it.
+pub fn cleanup_leftovers(app_dir: &Path) {
+    for entry in std::fs::read_dir(app_dir).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let ours = (name.starts_with("info-") && name.ends_with(".json"))
+            || (name.starts_with("produced-") && name.ends_with(".txt"));
+        let old = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > Duration::from_secs(24 * 60 * 60));
+        if ours && old {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+/// Resolves the file yt-dlp *would* write (via --print filename), or None,
+/// along with the metadata it extracted on the way.
 fn probe_target_path(
     ctx: &DlCtx,
     url: &str,
@@ -433,7 +496,8 @@ fn probe_target_path(
     quality: &str,
     cookies: &Option<String>,
     opts: &DownloadOpts,
-) -> Option<PathBuf> {
+) -> Option<(PathBuf, Option<ProbedInfo>)> {
+    let info = ProbedInfo::new(&ctx.bin);
     let cmd = build_download_cmd(&ctx.bin, url, out_dir, quality, cookies, opts, Attempt::default());
     // Same command, but simulated and printing only the resulting file name.
     let mut probe: Vec<String> = cmd[..cmd.len() - 1].to_vec();
@@ -442,6 +506,9 @@ fn probe_target_path(
         "--no-warnings".into(),
         "--print".into(),
         "filename".into(),
+        "--print-to-file".into(),
+        "%()j".into(),
+        util::escape_outtmpl(&info.path.to_string_lossy()),
         cmd[cmd.len() - 1].clone(),
     ]);
 
@@ -492,6 +559,9 @@ fn probe_target_path(
         }
     }
 
+    // More than one name means a list slipped through; its metadata is not one
+    // document and cannot be handed on.
+    let info = (ok && lines.len() == 1 && info.usable()).then_some(info);
     let last = lines.last()?;
     let mut target = PathBuf::from(last);
     if let Some(ext) = util::audio_ext_by_quality(quality) {
@@ -503,21 +573,20 @@ fn probe_target_path(
             target.set_extension(ext);
         }
     }
-    Some(target)
+    Some((target, info))
 }
 
 fn log_preflight_hints(ctx: &DlCtx, url: &str, quality: &str, cookies: &Option<String>, opts: &DownloadOpts) {
-    let lo = url.to_lowercase();
     let has_cookies = cookies.is_some() || !opts.cookiefile.is_empty();
     let is_audio = !opts.channel && matches!(quality, "audio" | "audio_wav" | "audio_opus");
-    if (lo.contains("youtube.com") || lo.contains("youtu.be")) && !is_audio {
+    if sites::host_in(url, &["youtube.com", "youtu.be"]) && !is_audio {
         if ctx.js_runtime.is_empty() {
             ctx.em.log(Task::Download, ctx.t("dlw.warn_nojs"));
         } else if !has_cookies && !opts.potoken {
             ctx.em.log(Task::Download, ctx.t("dlw.note_nocookies"));
         }
     }
-    if lo.contains("instagram.com") {
+    if sites::host_in(url, &["instagram.com"]) {
         if util::ytdlp_older_than(&ctx.ytdlp_version, YTDLP_INSTAGRAM_FIX) {
             ctx.em.log(
                 Task::Download,
@@ -533,7 +602,7 @@ fn log_preflight_hints(ctx: &DlCtx, url: &str, quality: &str, cookies: &Option<S
     }
 }
 
-/// (outtmpl, force_overwrite, cancelled)
+/// (outtmpl, force_overwrite, cancelled); `info` receives the probe's metadata.
 fn resolve_conflict(
     ctx: &DlCtx,
     url: &str,
@@ -541,6 +610,7 @@ fn resolve_conflict(
     quality: &str,
     cookies: &Option<String>,
     opts: &DownloadOpts,
+    info: &mut Option<ProbedInfo>,
 ) -> (Option<String>, bool, bool) {
     match opts.conflict.as_str() {
         "overwrite" => return (None, true, false),
@@ -554,7 +624,10 @@ fn resolve_conflict(
         return (None, false, true);
     }
     let target = match target {
-        Some(t) => t,
+        Some((t, probed)) => {
+            *info = probed;
+            t
+        }
         None => {
             ctx.em.log(Task::Download, ctx.t("dlw.no_target_name"));
             return (None, false, false);
@@ -638,11 +711,28 @@ pub fn run_download(
     ctx.em.busy(Task::Download, false);
 }
 
+/// Shortest gap between two progress updates shown to the user.
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(150);
+
+/// Lines kept for the diagnosis of a failed run. The error is at the end, and
+/// a channel run over thousands of videos must not pile up its whole output.
+const COLLECT_MAX: usize = 500;
+
+type Collected = Arc<Mutex<VecDeque<String>>>;
+
+fn remember_line(collected: &Collected, line: &str) {
+    let mut lines = util::lock(collected);
+    if lines.len() >= COLLECT_MAX {
+        lines.pop_front();
+    }
+    lines.push_back(line.to_lowercase());
+}
+
 /// What one yt-dlp run ended up doing.
 struct RunOutcome {
     code: i32,
     skipped_existing: bool,
-    /// Everything the run printed on either stream, lowercased.
+    /// The last lines the run printed on either stream, lowercased.
     logs: String,
     /// The file the run says it wrote, when one of its lines named it.
     produced: Option<PathBuf>,
@@ -707,14 +797,14 @@ fn run_ytdlp(ctx: &DlCtx, cmd: &[String]) -> Option<RunOutcome> {
 
     // Forward stderr to the log on a helper thread. yt-dlp reports its errors
     // there, so the collected copy is what the diagnosis below reads.
-    let collected: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let collected: Collected = Arc::default();
     let em_err = ctx.em.clone();
     let err_lines = Arc::clone(&collected);
     let err_handle = thread::spawn(move || {
         for line in util::lossy_lines(stderr) {
             let t = line.trim();
             if !t.is_empty() {
-                util::lock(&err_lines).push(t.to_lowercase());
+                remember_line(&err_lines, t);
                 em_err.log(Task::Download, t.to_string());
             }
         }
@@ -725,7 +815,7 @@ fn run_ytdlp(ctx: &DlCtx, cmd: &[String]) -> Option<RunOutcome> {
     // "[download] Downloading item 5 of 300" - where a list run stands.
     let item_re = Regex::new(r"^\[download\] Downloading item (\d+) of (\d+)").unwrap();
     let mut item: Option<String> = None;
-    let mut last_progress = String::new();
+    let mut last_progress: Option<Instant> = None;
     let mut skipped_existing = false;
 
     for line in util::lossy_lines(stdout) {
@@ -734,12 +824,18 @@ fn run_ytdlp(ctx: &DlCtx, cmd: &[String]) -> Option<RunOutcome> {
             continue;
         }
         let is_progress = line.starts_with("download:");
-        if !(is_progress && line == last_progress) {
-            ctx.em.log(Task::Download, line.clone());
-            util::lock(&collected).push(line.to_lowercase());
-        }
         if is_progress {
-            last_progress = line.clone();
+            // yt-dlp prints one of these per received block, hundreds a second
+            // on a fast line. Nobody can read that, and none of it matters to
+            // the diagnosis, so it is thinned out and not collected.
+            if last_progress.is_some_and(|t| t.elapsed() < PROGRESS_INTERVAL) {
+                continue;
+            }
+            last_progress = Some(Instant::now());
+        }
+        ctx.em.log(Task::Download, line.clone());
+        if !is_progress {
+            remember_line(&collected, &line);
         }
         if let Some(m) = item_re.captures(&line) {
             item = Some(format!("{}/{}", &m[1], &m[2]));
@@ -786,7 +882,7 @@ fn run_ytdlp(ctx: &DlCtx, cmd: &[String]) -> Option<RunOutcome> {
         None => -1, // Stop already killed it
     };
 
-    let logs = util::lock(&collected).join("\n");
+    let logs = util::lock(&collected).make_contiguous().join("\n");
     let produced = read_report(&report);
     let _ = std::fs::remove_file(&report);
     Some(RunOutcome {
@@ -858,11 +954,43 @@ fn run_download_inner(
     }
     log_preflight_hints(ctx, url, quality, cookies, opts);
 
+    // With cookies yt-dlp's own Douyin extractor works and offers more
+    // formats; without them it always fails, so the video is looked up here.
+    let has_cookies = cookies.is_some() || !opts.cookiefile.is_empty();
+    let resolved = if sites::is_douyin(url) && !opts.channel && !has_cookies {
+        ctx.em.status(Task::Download, ctx.t("dlw.resolving"));
+        match douyin::resolve(url, quality) {
+            Ok(media) => Some(media),
+            Err(e) => {
+                ctx.em.log(Task::Download, ctx.tf("dlw.douyin_failed", &[&e]));
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let resolved_opts;
+    let (url, opts) = match &resolved {
+        Some(media) => {
+            let title: String = util::sanitize_filename(&media.title).chars().take(100).collect();
+            let name = format!("{} [{}]", title.trim(), media.id);
+            ctx.em.log(Task::Download, ctx.tf("dlw.douyin_found", &[&media.title]));
+            resolved_opts = DownloadOpts {
+                fixed_title: Some(name.trim().to_string()),
+                playlist: false,
+                ..opts.clone()
+            };
+            (media.url.as_str(), &resolved_opts)
+        }
+        None => (url, opts),
+    };
+
     // A freshly drawn "video-1234" is already known to be free, so the whole
     // conflict dance - including a second yt-dlp run just to learn the target
     // name - is skipped and the download starts right away.
     // A channel run names its files itself, archive and all.
     let anon = if opts.channel { None } else { anon_outtmpl(url, out_dir) };
+    let mut info: Option<ProbedInfo> = None;
     let (outtmpl, force_overwrite, cancelled) = match &anon {
         Some((tmpl, stem)) => {
             ctx.em.log(Task::Download, ctx.tf("dlw.anon_name", &[stem]));
@@ -884,7 +1012,7 @@ fn run_download_inner(
             ctx.em.log(Task::Download, ctx.t("dlw.playlist_mode"));
             (None, opts.conflict == "overwrite", false)
         }
-        None => resolve_conflict(ctx, url, out_dir, quality, cookies, opts),
+        None => resolve_conflict(ctx, url, out_dir, quality, cookies, opts, &mut info),
     };
     if cancelled {
         let stopped = ctx.cancel.load(Ordering::SeqCst);
@@ -908,7 +1036,7 @@ fn run_download_inner(
     let mut attempt = 0usize;
     let mut retry = FIRST_ATTEMPT;
     let (code, skipped_existing, joined, produced) = loop {
-        let cmd = build_download_cmd(
+        let mut cmd = build_download_cmd(
             &ctx.bin,
             url,
             out_dir,
@@ -923,9 +1051,20 @@ fn run_download_inner(
         );
         ctx.em.status(Task::Download, ctx.t("status.downloading"));
 
+        // The first run picks up where the name probe left off.
+        let probed = info.take().filter(ProbedInfo::usable);
+        if let (Some(probed), Some(last)) = (&probed, cmd.last_mut()) {
+            *last = probed.argument();
+        }
         let Some(run) = run_ytdlp(ctx, &cmd) else {
             return;
         };
+        if probed.is_some() && run.code != 0 && !ctx.cancel.load(Ordering::SeqCst) {
+            // Whatever went wrong, a regular run deserves its full chances
+            // before the failure counts.
+            ctx.em.log(Task::Download, ctx.t("dlw.info_retry"));
+            continue;
+        }
         let spent = attempt + 1 >= MAX_ATTEMPTS || ctx.cancel.load(Ordering::SeqCst);
         let next = failure_kind(&run.logs).filter(|_| run.code != 0 && !spent);
         let Some(kind) = next else {
@@ -1046,6 +1185,101 @@ mod tests {
             Attempt { outtmpl: None, force_overwrite, retry },
         )
         .join(" ")
+    }
+
+    #[test]
+    fn a_resolved_title_names_the_file_literally() {
+        let opts = DownloadOpts {
+            fixed_title: Some("100% 小小 [6961]".into()),
+            embed: true,
+            ..Default::default()
+        };
+        let line = cmd_line("best", &opts, false, Retry::default());
+        assert!(line.contains("100%% 小小 [6961].%(ext)s"), "{line}");
+        assert!(!line.contains("%(title)") && !line.contains("--embed"), "{line}");
+    }
+
+    #[test]
+    fn probed_metadata_replaces_the_url_and_is_deleted_afterwards() {
+        let info = ProbedInfo::new(&Binaries::new());
+        assert!(!info.usable(), "nothing was written yet");
+        std::fs::write(&info.path, "{}").unwrap();
+        assert!(info.usable());
+        // One word starting with the option, so it can stand where the URL was.
+        assert!(info.argument().starts_with("--load-info-json="));
+        let path = info.path.clone();
+        drop(info);
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn collected_output_stays_bounded_and_keeps_the_end() {
+        let c = Collected::default();
+        for i in 0..COLLECT_MAX + 50 {
+            remember_line(&c, &format!("Line {i}"));
+        }
+        let lines = util::lock(&c);
+        assert_eq!(lines.len(), COLLECT_MAX);
+        assert_eq!(lines.back().unwrap(), &format!("line {}", COLLECT_MAX + 49));
+    }
+
+    /// Runs the whole worker against the network and returns its outcome, the
+    /// log and how long it took.
+    fn live_run(name: &str, url: &str) -> (Outcome, String, Duration, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("vt_{name}_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = Arc::new(Binaries::new());
+        let (tx, rx) = mpsc::channel();
+        let ctx = DlCtx {
+            em: Emitter::new(tx, eframe::egui::Context::default()),
+            cancel: Arc::new(AtomicBool::new(false)),
+            child: Arc::new(Mutex::new(None)),
+            js_runtime: "deno".into(),
+            ytdlp_version: bin.check_ytdlp().1,
+            lang: Lang::En,
+            bin,
+        };
+        let opts = DownloadOpts { conflict: "rename".into(), embed: true, ..Default::default() };
+        let start = Instant::now();
+        run_download(ctx, url.into(), dir.to_string_lossy().into(), "480".into(), None, opts);
+        let (mut outcome, mut log) = (Outcome::Failed, String::new());
+        for msg in rx.try_iter() {
+            match msg {
+                UiMsg::Finished(_, o) => outcome = o,
+                UiMsg::Log(_, l) => log += &format!("{l}\n"),
+                _ => {}
+            }
+        }
+        (outcome, log, start.elapsed(), dir)
+    }
+
+    fn assert_live_download(name: &str, url: &str, file_has: &str) {
+        let (outcome, log, took, dir) = live_run(name, url);
+        eprintln!("{name}: {took:?}");
+        let Outcome::Success(Some(path)) = outcome else { panic!("{outcome:?}\n{log}") };
+        assert!(path.is_file() && util::is_openable_media(&path), "{}", path.display());
+        assert!(path.to_string_lossy().contains(file_has), "{}", path.display());
+        assert!(!log.contains(t(Lang::En, "dlw.info_retry")), "{log}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Hit the network: `cargo test -- --ignored live_`.
+    #[test]
+    #[ignore]
+    fn live_worker_downloads_from_youtube() {
+        assert_live_download("yt", "https://www.youtube.com/watch?v=jNQXAC9IVRw", "Me at the zoo");
+    }
+
+    #[test]
+    #[ignore]
+    fn live_worker_downloads_from_bilibili() {
+        assert_live_download("bili", "https://www.bilibili.com/video/BV13x41117TL", "Closer");
+    }
+
+    #[test]
+    #[ignore]
+    fn live_worker_downloads_from_douyin_without_cookies() {
+        assert_live_download("douyin", "https://www.douyin.com/video/6961737553342991651", "[6961737553342991651]");
     }
 
     #[test]

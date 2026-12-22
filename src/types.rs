@@ -31,6 +31,12 @@ pub enum UiMsg {
     /// How a worker ended. Always sent before the matching `Busy(_, false)`,
     /// so the queue driver sees the outcome before it advances.
     Finished(Task, Outcome),
+    /// Newest versions of the external tools, from the check on every start.
+    ToolCheck(crate::toolcheck::Latest),
+    /// History files that still exist.
+    FilesPresent(std::collections::HashSet<String>),
+    /// A system font for a script the built-in fonts lack.
+    Font(&'static str, Vec<u8>),
     /// Result of an ffprobe run against the Convert tab's input file.
     MediaInfo(Box<Option<MediaInfo>>),
 }
@@ -116,6 +122,9 @@ pub struct DownloadOpts {
     pub playlist_items: String,
     /// Optional `--limit-rate` value ("2M"), empty for unlimited.
     pub rate_limit: String,
+    /// File name to use instead of the title yt-dlp finds, for media URLs the
+    /// app resolved itself and that carry no title of their own.
+    pub fixed_title: Option<String>,
     /// Whole-channel run: every upload in the best quality there is, one
     /// folder per channel, with an archive so a rerun only fetches what is new.
     /// Implies `playlist` and overrides the quality preset.

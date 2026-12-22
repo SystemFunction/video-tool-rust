@@ -103,16 +103,26 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
 
         // ---------------- download tab ----------------
         "dl.subtitle" => (
-            "Videos & audio from YouTube, Instagram, TikTok, X and 1700+ sites",
-            "Videos & Audio von YouTube, Instagram, TikTok, X und über 1700 weiteren Seiten",
-            "Vidéos et audio depuis YouTube, Instagram, TikTok, X et plus de 1700 sites",
+            "Videos & audio from YouTube, Bilibili, Douyin, TikTok, Instagram, X and 1700+ sites",
+            "Videos & Audio von YouTube, Bilibili, Douyin, TikTok, Instagram, X und über 1700 weiteren Seiten",
+            "Vidéos et audio depuis YouTube, Bilibili, Douyin, TikTok, Instagram, X et plus de 1700 sites",
+        ),
+        "site.bilibili" => (
+            "Up to 1080p without a login; for 4K and members' videos pick your browser under Cookies.",
+            "Bis 1080p ohne Anmeldung; für 4K und Mitglieder-Videos unter Cookies deinen Browser wählen.",
+            "Jusqu'en 1080p sans connexion ; pour la 4K et les vidéos réservées, choisissez votre navigateur sous Cookies.",
+        ),
+        "site.douyin" => (
+            "Works without cookies. Share texts from the app can be pasted as they are.",
+            "Funktioniert ohne Cookies. Teilen-Texte aus der App können direkt eingefügt werden.",
+            "Fonctionne sans cookies. Les textes de partage de l'application se collent tels quels.",
         ),
         "dl.source_quality" => ("Source & quality", "Quelle & Qualität", "Source et qualité"),
         "dl.url" => ("URL:", "URL:", "URL :"),
         "dl.url_hint" => (
-            "YouTube, TikTok, X/Twitter, Instagram…",
-            "YouTube, TikTok, X/Twitter, Instagram…",
-            "YouTube, TikTok, X/Twitter, Instagram…",
+            "YouTube, Bilibili, Douyin, TikTok, X/Twitter, Instagram…",
+            "YouTube, Bilibili, Douyin, TikTok, X/Twitter, Instagram…",
+            "YouTube, Bilibili, Douyin, TikTok, X/Twitter, Instagram…",
         ),
         "dl.paste" => ("📋 Paste", "📋 Einfügen", "📋 Coller"),
         "dl.quality" => ("Quality", "Qualität", "Qualité"),
@@ -296,6 +306,38 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
         "setup.channel" => ("Channel:", "Kanal:", "Canal :"),
         "setup.update_ytdlp" => ("⟳ Update yt-dlp", "⟳ yt-dlp aktualisieren", "⟳ Mettre à jour yt-dlp"),
         "setup.install_deno" => ("Install Deno", "Deno installieren", "Installer Deno"),
+        "setup.zoom" => ("Interface size", "Oberflächengröße", "Taille de l'interface"),
+        "setup.zoom_hint" => (
+            "Also with Ctrl and + / −, Ctrl+0 resets it",
+            "Auch mit Strg und + / −, Strg+0 setzt zurück",
+            "Aussi avec Ctrl et + / −, Ctrl+0 réinitialise",
+        ),
+        "tools.pill" => ("⬆ Updates: {}", "⬆ Updates: {}", "⬆ Mises à jour : {}"),
+        "tools.pill_unsafe" => ("⚠ Security updates: {}", "⚠ Sicherheitsupdates: {}", "⚠ Mises à jour de sécurité : {}"),
+        "tools.toast" => ("Updates available: {}", "Updates verfügbar: {}", "Mises à jour disponibles : {}"),
+        "tools.newer" => ("⬆ {} {} is available", "⬆ {} {} ist verfügbar", "⬆ {} {} est disponible"),
+        "tools.unsafe" => (
+            "⚠ This {} version has known security holes – please update",
+            "⚠ Diese {}-Version hat bekannte Sicherheitslücken – bitte aktualisieren",
+            "⚠ Cette version de {} a des failles de sécurité connues – veuillez la mettre à jour",
+        ),
+        "tools.unsafe_newer" => (
+            "⚠ This {} version has known security holes – {} is available",
+            "⚠ Diese {}-Version hat bekannte Sicherheitslücken – {} ist verfügbar",
+            "⚠ Cette version de {} a des failles de sécurité connues – {} est disponible",
+        ),
+        "tools.checking" => ("Looking for newer versions…", "Suche nach neueren Versionen…", "Recherche de versions plus récentes…"),
+        "tools.current" => ("Everything is up to date.", "Alles ist aktuell.", "Tout est à jour."),
+        "tools.available" => (
+            "Nothing is updated on its own – use the buttons below.",
+            "Es wird nichts automatisch aktualisiert – dafür die Knöpfe unten nutzen.",
+            "Rien n'est mis à jour automatiquement – utilisez les boutons ci-dessous.",
+        ),
+        "tools.incomplete" => (
+            "Not every version could be checked (offline?).",
+            "Nicht alle Versionen konnten geprüft werden (offline?).",
+            "Toutes les versions n'ont pas pu être vérifiées (hors ligne ?).",
+        ),
         "setup.recheck" => ("⟳ Re-check", "⟳ Neu prüfen", "⟳ Revérifier"),
         "setup.busy_hint" => (
             "An installation is already running – please wait.",
@@ -665,6 +707,18 @@ fn entry(key: &'static str) -> (&'static str, &'static str, &'static str) {
             "Remarque : impossible de déterminer le nom du fichier cible à l'avance – si un fichier du même nom existe, yt-dlp ignorera le téléchargement.",
         ),
         "dlw.target_file" => ("Target file: {}", "Zieldatei: {}", "Fichier cible : {}"),
+        "dlw.resolving" => ("Looking up the video…", "Suche das Video…", "Recherche de la vidéo…"),
+        "dlw.douyin_found" => ("Douyin video found: {}", "Douyin-Video gefunden: {}", "Vidéo Douyin trouvée : {}"),
+        "dlw.douyin_failed" => (
+            "Note: the Douyin share page did not help ({}) – trying yt-dlp directly. If that asks for cookies, pick a browser you have opened douyin.com in.",
+            "Hinweis: Die Douyin-Share-Seite half nicht weiter ({}) – versuche es direkt mit yt-dlp. Falls das Cookies verlangt, einen Browser wählen, in dem du douyin.com geöffnet hast.",
+            "Remarque : la page de partage Douyin n'a rien donné ({}) – essai direct avec yt-dlp. S'il demande des cookies, choisissez un navigateur où vous avez ouvert douyin.com.",
+        ),
+        "dlw.info_retry" => (
+            "Starting over with freshly fetched links…",
+            "Neuer Anlauf mit frisch abgerufenen Links…",
+            "Nouvel essai avec des liens fraîchement récupérés…",
+        ),
         "dlw.anon_name" => (
             "Saving as \"{}\" – the uploader's name is left out of the file name.",
             "Wird als „{}“ gespeichert – der Name des Uploaders kommt nicht in den Dateinamen.",

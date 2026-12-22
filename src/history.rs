@@ -62,10 +62,6 @@ impl Default for Entry {
 }
 
 impl Entry {
-    pub fn exists(&self) -> bool {
-        !self.path.is_empty() && Path::new(&self.path).exists()
-    }
-
     /// The folder the file sits in, for "open containing folder".
     pub fn folder(&self) -> Option<String> {
         Path::new(&self.path)

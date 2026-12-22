@@ -2,7 +2,7 @@
 
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use regex::Regex;
@@ -48,8 +48,9 @@ pub fn parse_hms_to_seconds(value: &str) -> Option<f64> {
     if value.is_empty() {
         return None;
     }
-    let re = Regex::new(r"^(\d+):(\d+):(\d+(?:\.\d+)?)$").ok()?;
-    let m = re.captures(&value)?;
+    static RE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^(\d+):(\d+):(\d+(?:\.\d+)?)$").unwrap());
+    let m = RE.captures(&value)?;
     let h: f64 = m.get(1)?.as_str().parse().ok()?;
     let mn: f64 = m.get(2)?.as_str().parse().ok()?;
     let s: f64 = m.get(3)?.as_str().parse().ok()?;
@@ -377,10 +378,9 @@ pub fn strip_media_ext(name: &str) -> String {
 
 /// Parses a version string into a tuple of the integers it contains.
 pub fn parse_version(text: &str) -> Vec<u64> {
-    let re = Regex::new(r"\d+").unwrap();
-    let nums: Vec<u64> = re
-        .find_iter(text)
-        .filter_map(|m| m.as_str().parse().ok())
+    let nums: Vec<u64> = text
+        .split(|c: char| !c.is_ascii_digit())
+        .filter_map(|n| n.parse().ok())
         .collect();
     if nums.is_empty() {
         vec![0]

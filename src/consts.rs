@@ -3,14 +3,25 @@
 //! Dropdown tables are `(value, i18n-key)` pairs - the second element is
 //! resolved through `crate::i18n` at draw time, never shown verbatim.
 
-pub const VERSION: &str = "0.2.7";
+pub const VERSION: &str = "0.3.0";
 pub const APP_NAME: &str = "Video Tool";
 
 /// First stable yt-dlp release with the reworked Instagram extractor.
 pub const YTDLP_INSTAGRAM_FIX: &str = "2026.07.04";
 
-/// First yt-dlp release that refuses unsafe file extensions (CVE-2024-38519).
-pub const YTDLP_MIN_SAFE: &str = "2024.07.01";
+/// Oldest yt-dlp release without a published security hole. Older ones let a
+/// website choose dangerous file types (CVE-2024-38519 and its bypass
+/// CVE-2026-50023), leak cookies (CVE-2026-50019) or inject commands
+/// (CVE-2026-26331, CVE-2026-50574, CVE-2026-55404).
+pub const YTDLP_MIN_SAFE: &str = "2026.07.04";
+
+/// FFmpeg before this has memory-corruption bugs a crafted media file can
+/// trigger (CVE-2026-8461, CVE-2026-64830, CVE-2026-64831, CVE-2026-66041).
+pub const FFMPEG_MIN_SAFE: &str = "8.1.3";
+
+/// Deno before this has sandbox escapes and, on Windows, command injection
+/// (CVE-2026-49402, CVE-2026-49859, CVE-2026-49860, CVE-2026-49983).
+pub const DENO_MIN_SAFE: &str = "2.8.1";
 
 /// Hosts that block yt-dlp's default TLS fingerprint - impersonation is
 /// auto-enabled for these when curl_cffi support is available.
@@ -18,8 +29,7 @@ pub const IMPERSONATE_AUTO_HOSTS: &[&str] = &[
     "instagram.com",
     "tiktok.com",
     "twitter.com",
-    "//x.com",
-    "www.x.com",
+    "x.com",
     "facebook.com",
     "fb.watch",
 ];

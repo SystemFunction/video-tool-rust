@@ -5,6 +5,59 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-22
+
+### Security
+
+- **19 published vulnerabilities in dependencies closed**, among them
+  certificate validation (rustls-webpki, webpki-roots: CVE-2026-111943), TLS
+  (rustls: CVE-2026-123609 to -123612), JSON parsing (serde_json) and ZIP
+  handling (zip 8 -> 9).
+- **yt-dlp before 2026.07.04 is refused** (was 2024.07.01). CVE-2026-50023
+  bypasses the very fix the old limit relied on and again lets a website
+  choose a dangerous file type.
+- FFmpeg before 8.1.3 and Deno before 2.8.1 have known holes as well; the app
+  now says so in red in the header and the Setup tab.
+
+### Added
+
+- **Version check on every start** for yt-dlp (in the selected channel),
+  FFmpeg and Deno. It only reports, in the header and the Setup tab; nothing
+  is installed without a click.
+- **Douyin without cookies.** The video is looked up on Douyin's own share
+  page, because yt-dlp's extractor insists on fresh cookies. With cookies
+  selected yt-dlp is used as before.
+- **Links in any shape**: share texts from the Douyin and Bilibili apps, short
+  links, feed URLs with `modal_id`, bare `BV...` ids and addresses without
+  `https://`. The recognised site is named below the URL field.
+- Interface size (80-200 %) in the Setup tab, also with Ctrl and +/-.
+- Chinese, Japanese and Korean titles are readable; the system font is loaded
+  the first time one appears.
+
+### Changed
+
+- **The window fits large monitors.** It opens large enough to show
+  everything, remembers its size, puts the settings side by side when there
+  is room and gives the rest of the height to the log.
+- An audio preset (MP3, WAV, Opus) is no longer remembered across restarts; the
+  app then starts with best quality (H.264, MP4). Video presets still are.
+
+### Fixed
+
+- Hardware encoding on "Auto" picked NVENC on every PC, since it went by what
+  FFmpeg was compiled with. A short test encode now finds out what works.
+- The transfer curve of HDR sources was not read and so not preserved.
+
+### Performance
+
+- Downloads start sooner: the metadata fetched while checking the file name is
+  reused instead of being fetched a second time.
+- Progress output no longer floods the log, the memory and the redraws.
+- The History tab checks its files in the background and only lays out what
+  is visible; before, it asked the disk up to three times per entry and frame.
+- Conversions start after one ffprobe run instead of three, and no longer
+  detect the hardware encoder again each time.
+
 ## [0.2.7] - 2026-11-28
 
 ### Changed

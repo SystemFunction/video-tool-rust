@@ -37,6 +37,8 @@ impl CvCtx {
 pub struct ConvertParams {
     pub codec_key: String,
     pub hw_setting: String,
+    /// What "auto" stands for, from the last status probe; empty = unknown.
+    pub hw_detected: String,
     pub crf: i32,
     pub use_custom: bool,
     pub custom_br: i32,
@@ -94,7 +96,9 @@ pub fn build_convert_args(
 ) -> Profile {
     let codec_key = params.codec_key.clone();
     let hw_requested = params.hw_setting.clone();
-    let hw = if hw_requested == "auto" {
+    let hw = if hw_requested == "auto" && !params.hw_detected.is_empty() {
+        params.hw_detected.clone()
+    } else if hw_requested == "auto" {
         bin.detect_hw_encoder()
     } else {
         hw_requested.clone()
@@ -453,48 +457,50 @@ fn ffprobe_value(bin: &Binaries, args: &[&str]) -> Option<String> {
     }
 }
 
-fn probe_duration(bin: &Binaries, file: &str) -> Option<f64> {
-    ffprobe_value(
-        bin,
-        &[
-            "-v", "quiet", "-show_entries", "format=duration", "-of",
-            "default=noprint_wrappers=1:nokey=1", file,
-        ],
-    )
-    .and_then(|s| s.parse().ok())
+/// What a conversion needs to know about its source.
+#[derive(Default, Debug)]
+struct SourceInfo {
+    duration: Option<f64>,
+    pix_fmt: Option<String>,
+    color: BTreeMap<String, String>,
 }
 
-fn probe_pix_fmt(bin: &Binaries, file: &str) -> Option<String> {
+/// Reads all of it with a single ffprobe run.
+fn probe_source(bin: &Binaries, file: &str) -> SourceInfo {
     ffprobe_value(
         bin,
         &[
             "-v", "quiet", "-select_streams", "v:0", "-show_entries",
-            "stream=pix_fmt", "-of", "default=noprint_wrappers=1:nokey=1", file,
+            "stream=pix_fmt,color_primaries,color_trc,color_transfer,color_space,color_range:format=duration",
+            "-of", "default=noprint_wrappers=1", file,
         ],
     )
+    .map(|out| parse_source(&out))
+    .unwrap_or_default()
 }
 
-fn probe_color_meta(bin: &Binaries, file: &str) -> BTreeMap<String, String> {
-    let mut meta = BTreeMap::new();
-    if let Some(out) = ffprobe_value(
-        bin,
-        &[
-            "-v", "quiet", "-select_streams", "v:0", "-show_entries",
-            "stream=color_primaries,color_trc,color_space,color_range", "-of",
-            "default=noprint_wrappers=1", file,
-        ],
-    ) {
-        for line in out.lines() {
-            if let Some((k, val)) = line.split_once('=') {
-                let val = val.trim();
-                let lo = val.to_lowercase();
-                if !val.is_empty() && !["unknown", "n/a", "und", "reserved"].contains(&lo.as_str()) {
-                    meta.insert(k.trim().to_string(), val.to_string());
-                }
+fn parse_source(out: &str) -> SourceInfo {
+    let mut info = SourceInfo::default();
+    for line in out.lines() {
+        let Some((key, val)) = line.split_once('=') else { continue };
+        let (key, val) = (key.trim(), val.trim());
+        let lo = val.to_lowercase();
+        if val.is_empty() || ["unknown", "n/a", "und", "reserved"].contains(&lo.as_str()) {
+            continue;
+        }
+        match key {
+            "duration" => info.duration = val.parse().ok(),
+            "pix_fmt" => info.pix_fmt = Some(val.to_string()),
+            // ffprobe's name for what ffmpeg takes as -color_trc.
+            "color_transfer" => {
+                info.color.insert("color_trc".into(), val.to_string());
+            }
+            _ => {
+                info.color.insert(key.to_string(), val.to_string());
             }
         }
     }
-    meta
+    info
 }
 
 /// Everything the Convert tab's summary shows about the chosen input.
@@ -573,16 +579,13 @@ fn run_conversion_inner(
     params: &ConvertParams,
 ) {
     let ffmpeg = ctx.bin.ffmpeg_path();
-    let source_pix = probe_pix_fmt(&ctx.bin, input_file);
-    let color_meta = if params.preserve_color {
-        probe_color_meta(&ctx.bin, input_file)
-    } else {
-        BTreeMap::new()
-    };
+    let source = probe_source(&ctx.bin, input_file);
+    let source_pix = source.pix_fmt;
+    let color_meta = if params.preserve_color { source.color } else { BTreeMap::new() };
     let profile = build_convert_args(&ctx.bin, params, source_pix.as_deref());
     // Progress is measured against what this run actually writes, so a
     // trimmed conversion has to count against the section, not the source.
-    let duration = probe_duration(&ctx.bin, input_file).map(|total| {
+    let duration = source.duration.map(|total| {
         let start = profile.trim_start.unwrap_or(0.0).min(total);
         match profile.trim_duration {
             Some(d) => d.min(total - start),
@@ -876,6 +879,21 @@ mod tests {
         assert!(l.contains("-ss 3.000"), "{l}");
         assert!(l.contains("-t 5.000"), "{l}");
         assert!(l.find("-ss ").unwrap() < l.find("-i ").unwrap(), "{l}");
+    }
+
+    #[test]
+    fn one_probe_yields_length_pixel_format_and_colour() {
+        let s = parse_source(
+            "pix_fmt=yuv420p10le\r\ncolor_range=tv\r\ncolor_space=bt2020nc\r\n\
+             color_transfer=smpte2084\r\ncolor_primaries=unknown\r\nduration=12.500000\r\n",
+        );
+        assert_eq!(s.duration, Some(12.5));
+        assert_eq!(s.pix_fmt.as_deref(), Some("yuv420p10le"));
+        assert_eq!(s.color.get("color_trc").map(String::as_str), Some("smpte2084"));
+        assert_eq!(s.color.len(), 3, "{:?}", s.color);
+        // An audio file has no video stream, only a length.
+        let a = parse_source("duration=3.0");
+        assert!(a.pix_fmt.is_none() && a.color.is_empty());
     }
 
     #[test]

@@ -39,6 +39,9 @@ See the [changelog](CHANGELOG.md) for what changed in each release.
   PO-token / bgutil support. Live progress log. Instagram downloads are saved
   under a neutral `video-1234.mp4` name, since their title carries the
   uploader's account name.
+- **Sites** — everything yt-dlp supports, with extra care for **Douyin** (works
+  without cookies) and **Bilibili** (including `BV...` ids); share texts copied
+  from their apps can be pasted as they are.
 - **Convert tab** — full codec matrix (H.264/H.265/AV1/VP9, ProRes, DNxHR,
   Vegas Sync Fix, YouTube/social delivery presets, MP3/WAV audio), hardware
   encoder selection (NVENC / AMF / QSV / auto-detect), CRF or custom bitrate,
@@ -51,7 +54,8 @@ See the [changelog](CHANGELOG.md) for what changed in each release.
   copy the path or link, or load the URL back into the Download tab.
 - **Setup tab** — install/update yt-dlp (Stable/Nightly/Master channels),
   install FFmpeg (BtbN builds, Windows) and Deno, each verified against its
-  published sha-256, with status readout. The versions
+  published sha-256, with status readout. Every start checks for newer versions
+  of all three and only reports them. The versions
   shown are cached against the binaries on disk so starting the app costs no
   process launches; **Re-check** re-reads them on demand.
 - **Info tab** — feature overview.
@@ -99,6 +103,9 @@ src/
   config.rs     JSON settings store
   consts.rs     app constants and option tables
   i18n.rs       English/German/French translation table
+  sites.rs      site recognition + link clean-up
+  douyin.rs     Douyin lookup without cookies
+  toolcheck.rs  newest yt-dlp/FFmpeg/Deno versions, known-unsafe ones
   emit.rs       worker -> UI message helper
   types.rs      shared message/state types
   util.rs       small pure helpers
