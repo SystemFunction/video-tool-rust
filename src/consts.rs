@@ -3,7 +3,7 @@
 //! Dropdown tables are `(value, i18n-key)` pairs - the second element is
 //! resolved through `crate::i18n` at draw time, never shown verbatim.
 
-pub const VERSION: &str = "0.3.0";
+pub const VERSION: &str = "0.3.1";
 pub const APP_NAME: &str = "Video Tool";
 
 /// First stable yt-dlp release with the reworked Instagram extractor.
@@ -138,6 +138,9 @@ pub const THEME_OPTIONS: &[(&str, &str)] = &[
     ("dark", "theme.dark"),
     ("light", "theme.light"),
 ];
+
+/// Marks a yt-dlp progress line, see the `--progress-template` in `download`.
+pub const PROGRESS_PREFIX: &str = "download:";
 
 /// Most entries the history keeps. Old ones fall off the end.
 pub const HISTORY_LIMIT: usize = 200;

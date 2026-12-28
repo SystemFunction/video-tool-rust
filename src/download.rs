@@ -12,7 +12,9 @@ use std::time::{Duration, Instant};
 use regex::Regex;
 
 use crate::binaries::Binaries;
-use crate::consts::{ANON_NAME_HOSTS, IMPERSONATE_AUTO_HOSTS, YTDLP_INSTAGRAM_FIX, YTDLP_MIN_SAFE};
+use crate::consts::{
+    ANON_NAME_HOSTS, IMPERSONATE_AUTO_HOSTS, PROGRESS_PREFIX, YTDLP_INSTAGRAM_FIX, YTDLP_MIN_SAFE,
+};
 use crate::douyin;
 use crate::emit::Emitter;
 use crate::i18n::{t, tf, Lang};
@@ -267,8 +269,12 @@ pub fn build_download_cmd(
         // see `util::lossy_lines` for why such a line used to be fatal.
         "--encoding".into(),
         "utf-8".into(),
+        // The first "download:" only tells yt-dlp which kind of progress the
+        // template is for and is not printed; the prefix after it is ours.
         "--progress-template".into(),
-        "download:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s".into(),
+        format!(
+            "download:{PROGRESS_PREFIX}%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s"
+        ),
         "-o".into(),
         outtmpl.map(|s| s.to_string()).unwrap_or(default_tmpl),
     ];
@@ -714,6 +720,19 @@ pub fn run_download(
 /// Shortest gap between two progress updates shown to the user.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(150);
 
+/// Percentage, speed and remaining time of a progress line. yt-dlp has no
+/// speed or time to offer at the start of each stream; a dash stands in then.
+fn parse_progress(line: &str) -> Option<(f32, &str, &str)> {
+    let mut parts = line.strip_prefix(PROGRESS_PREFIX)?.split('|').map(str::trim);
+    let percent = parts.next()?.strip_suffix('%')?.trim().parse().ok()?;
+    let mut known = || {
+        let value = parts.next()?;
+        let unknown = value.is_empty() || value.starts_with("Unknown") || value.starts_with('N');
+        Some(if unknown { "–" } else { value })
+    };
+    Some((percent, known()?, known()?))
+}
+
 /// Lines kept for the diagnosis of a failed run. The error is at the end, and
 /// a channel run over thousands of videos must not pile up its whole output.
 const COLLECT_MAX: usize = 500;
@@ -810,7 +829,6 @@ fn run_ytdlp(ctx: &DlCtx, cmd: &[String]) -> Option<RunOutcome> {
         }
     });
 
-    let pct_re = Regex::new(r"(\d+(?:\.\d+)?)").unwrap();
     let generic_re = Regex::new(r"(\d+(?:\.\d+)?)%").unwrap();
     // "[download] Downloading item 5 of 300" - where a list run stands.
     let item_re = Regex::new(r"^\[download\] Downloading item (\d+) of (\d+)").unwrap();
@@ -823,7 +841,7 @@ fn run_ytdlp(ctx: &DlCtx, cmd: &[String]) -> Option<RunOutcome> {
         if line.is_empty() {
             continue;
         }
-        let is_progress = line.starts_with("download:");
+        let is_progress = line.starts_with(PROGRESS_PREFIX);
         if is_progress {
             // yt-dlp prints one of these per received block, hundreds a second
             // on a fast line. Nobody can read that, and none of it matters to
@@ -849,18 +867,12 @@ fn run_ytdlp(ctx: &DlCtx, cmd: &[String]) -> Option<RunOutcome> {
             skipped_existing = true;
         }
         if is_progress {
-            let rest = &line["download:".len()..];
-            let parts: Vec<&str> = rest.split('|').map(|p| p.trim()).collect();
-            if parts.len() >= 3 {
-                if let Some(m) = pct_re.captures(parts[0]) {
-                    if let Ok(p) = m[1].parse::<f32>() {
-                        ctx.em.progress(Task::Download, (p / 100.0).clamp(0.0, 1.0));
-                        ctx.em.status(
-                            Task::Download,
-                            with_item(ctx.tf("dlw.progress_status", &[&m[1], parts[1], parts[2]])),
-                        );
-                    }
-                }
+            if let Some((percent, speed, eta)) = parse_progress(&line) {
+                ctx.em.progress(Task::Download, (percent / 100.0).clamp(0.0, 1.0));
+                ctx.em.status(
+                    Task::Download,
+                    with_item(ctx.tf("dlw.progress_status", &[&format!("{percent:.1}"), speed, eta])),
+                );
             }
         } else if let Some(m) = generic_re.captures(&line) {
             if let Ok(p) = m[1].parse::<f32>() {
@@ -1280,6 +1292,29 @@ mod tests {
     #[ignore]
     fn live_worker_downloads_from_douyin_without_cookies() {
         assert_live_download("douyin", "https://www.douyin.com/video/6961737553342991651", "[6961737553342991651]");
+    }
+
+    #[test]
+    fn progress_lines_are_recognised_as_yt_dlp_prints_them() {
+        let bin = Binaries::new();
+        let attempt = Attempt { outtmpl: None, force_overwrite: false, retry: Retry::default() };
+        let opts = DownloadOpts::default();
+        let cmd = build_download_cmd(&bin, "https://a.b/c", "out", "best", &None, &opts, attempt);
+        let at = cmd.iter().position(|a| a == "--progress-template").unwrap();
+        // yt-dlp takes the first "download:" for itself and prints the rest.
+        let printed = cmd[at + 1].strip_prefix("download:").unwrap();
+        let line = |percent: &str, speed: &str, eta: &str| {
+            printed
+                .replace("%(progress._percent_str)s", percent)
+                .replace("%(progress._speed_str)s", speed)
+                .replace("%(progress._eta_str)s", eta)
+        };
+        let running = line(" 84.4%", "   6.16MiB/s", "00:12");
+        assert_eq!(parse_progress(&running), Some((84.4, "6.16MiB/s", "00:12")));
+        let starting = line("  0.0%", " Unknown B/s", "Unknown");
+        assert_eq!(parse_progress(&starting), Some((0.0, "–", "–")));
+        assert_eq!(parse_progress(&line("100.0%", "1.91MiB/s", "NA")), Some((100.0, "1.91MiB/s", "–")));
+        assert_eq!(parse_progress("[download] Destination: a|b|c.mp4"), None);
     }
 
     #[test]

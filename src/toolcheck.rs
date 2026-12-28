@@ -13,7 +13,7 @@ use crate::consts::{DENO_MIN_SAFE, FFMPEG_MIN_SAFE, YTDLP_MIN_SAFE};
 use crate::types::BinaryStatus;
 use crate::{update, util};
 
-/// BtbN rebuilds FFmpeg daily under an unchanged version number. Only a build
+/// FFmpeg-Builds rebuilds FFmpeg daily under an unchanged version number. Only a build
 /// this much older than the current one is worth mentioning.
 const STALE_BUILD_DAYS: i64 = 30;
 

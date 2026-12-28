@@ -17,8 +17,9 @@ use crate::types::BinaryStatus;
 
 const DOWNLOAD_CHUNK: usize = 1 << 17; // 128 KiB
 
-/// Release listing of the FFmpeg builds published by BtbN on GitHub.
-const FFMPEG_API: &str = "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest";
+/// Release listing of the FFmpeg-Builds project on GitHub, known as BtbN's
+/// builds until it moved to an organisation of its own.
+const FFMPEG_API: &str = "https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/tags/latest";
 const DENO_API: &str = "https://api.github.com/repos/denoland/deno/releases/latest";
 
 pub struct Binaries {
@@ -549,7 +550,7 @@ fn download_verified(
 
 /// Picks the newest release-branch build for `target` ("win64"/"winarm64").
 ///
-/// BtbN names those `ffmpeg-n<ver>-latest-<target>-gpl-<ver>.zip`. The
+/// FFmpeg-Builds names those `ffmpeg-n<ver>-latest-<target>-gpl-<ver>.zip`. The
 /// `master` builds are development snapshots and the `shared` ones need DLLs
 /// next to the exe, so neither is considered. GPL rather than LGPL because the
 /// converter relies on libx264/libx265.
@@ -629,7 +630,7 @@ impl Binaries {
         (format!("{base}{asset}"), asset.to_string())
     }
 
-    /// BtbN's name for this platform, or `None` where it publishes no zip.
+    /// The FFmpeg-Builds name for this platform, or `None` where it publishes no zip.
     fn ffmpeg_build_target(&self) -> Option<&'static str> {
         if self.system != "Windows" {
             return None;
@@ -676,7 +677,7 @@ impl Binaries {
         })
     }
 
-    /// Installs ffmpeg and ffprobe from BtbN's static GPL build.
+    /// Installs ffmpeg and ffprobe from the static GPL build of FFmpeg-Builds.
     ///
     /// The zip is checked against the digest GitHub reports before anything
     /// is unpacked. Outside Windows no zip build exists to verify, so the

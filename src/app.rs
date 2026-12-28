@@ -3082,7 +3082,7 @@ fn log_height(ui: &egui::Ui, content_top: f32, view_height: f32) -> f32 {
 
 /// A yt-dlp or ffmpeg line that merely updates the previous one.
 fn is_progress_line(line: &str) -> bool {
-    (line.starts_with("download:") && line.contains('|')) || line.starts_with("frame=")
+    (line.starts_with(PROGRESS_PREFIX) && line.contains('|')) || line.starts_with("frame=")
 }
 
 fn notice_text(lang: Lang, notice: &Notice) -> String {
@@ -3869,6 +3869,7 @@ mod tests {
     #[test]
     fn only_progress_lines_replace_each_other() {
         assert!(is_progress_line("download: 12.0%| 3MiB/s|00:10"));
+        assert!(is_progress_line("download: 41.0%| Unknown B/s|Unknown"));
         assert!(is_progress_line("frame=  120 fps=60 q=20"));
         assert!(!is_progress_line("[download] Destination: a|b.mp4"));
         assert!(!is_progress_line("ERROR: frame= broken"));

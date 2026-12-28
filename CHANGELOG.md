@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-28
+
+### Fixed
+
+- Download progress is recognised again. yt-dlp swallowed the marker the app
+  looked for, so every progress line piled up in the log and the status only
+  showed a percentage. The log now keeps a single, updating line, and the
+  status shows speed and remaining time. 0.3.0 claimed to have fixed the
+  flooded log, but had not.
+
+### Changed
+
+- FFmpeg comes from the new address of the FFmpeg-Builds project (formerly
+  BtbN), which moved to an organisation of its own on GitHub.
+- New README with screenshots.
+
 ## [0.3.0] - 2026-12-22
 
 ### Security

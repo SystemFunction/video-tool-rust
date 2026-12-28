@@ -1,116 +1,186 @@
-# Video Tool (Rust / egui)
+<div align="center">
 
-A native Rust port of the original Flet/Python `video_tool.py`. It downloads
-videos with **yt-dlp** and converts them with **FFmpeg**, wrapped in a native
-[egui](https://github.com/emilk/egui) desktop GUI that compiles to a single,
-self-contained `.exe` — no Python or runtime required.
+# Video Tool
 
-The app manages its own copies of `yt-dlp`, `ffmpeg`/`ffprobe` and (optionally)
-Deno in `~/.video_tool_v3/` — the **same folder the Python version uses**, so
-binaries installed by either app are shared. yt-dlp downloads are verified
-against the release-signed `SHA2-256SUMS` and discarded if the checksum cannot
-be fetched or does not match; all downloads are HTTPS-only, including after
-redirects.
+**Download videos with yt-dlp and convert them with FFmpeg, in one small Windows app.**
 
-## Download
+[![Latest release](https://img.shields.io/github/v/release/SystemFunction/video-tool-rust?label=release&color=1f9aa8)](https://github.com/SystemFunction/video-tool-rust/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64-1f9aa8)](https://github.com/SystemFunction/video-tool-rust/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-1f9aa8)](LICENSE)
 
-Grab the latest Windows build from the
-[**Releases**](https://github.com/SystemFunction/video-tool-rust/releases/latest)
-page and run `video_tool.exe` — no installation needed. On first launch, open the
-**Setup** tab to install yt-dlp and FFmpeg. From then on the app offers new
-versions of itself on start and installs them for you.
+[**Download**](https://github.com/SystemFunction/video-tool-rust/releases/latest) ·
+[Getting started](#getting-started) ·
+[Features](#features) ·
+[Changelog](CHANGELOG.md)
 
-See the [changelog](CHANGELOG.md) for what changed in each release.
+<img src="docs/screenshots/download.png" alt="Download tab with a queue of three videos, the second one running at 44 percent" width="860">
+
+</div>
+
+Video Tool is a single `.exe` written in Rust with [egui](https://github.com/emilk/egui).
+It needs no installer, no Python and no browser engine. It fetches yt-dlp, FFmpeg
+and Deno for you, checks them against their published checksums and tells you when
+a newer version is out.
+
+## Getting started
+
+1. Download `video_tool.exe` from the
+   [latest release](https://github.com/SystemFunction/video-tool-rust/releases/latest)
+   and run it.
+2. Open **Setup** and click **Install binaries** to get yt-dlp and FFmpeg.
+   **Install Deno** as well if you download from YouTube, which needs a
+   JavaScript runtime.
+3. Paste a link in **Download**, pick a quality and click **Start download**.
+
+> [!NOTE]
+> The `.exe` is not code-signed, so Windows SmartScreen may warn you the first
+> time. If your firewall blocks outgoing connections by default, allow
+> `video_tool.exe` as well as `yt-dlp.exe`, `ffmpeg.exe` and `deno.exe` in
+> `%USERPROFILE%\.video_tool_v3\bin`.
 
 ## Features
 
-- **Languages** — English (default), German and French, switchable at any time
-  from the picker in the header. The choice is remembered in the config.
-- **Themes** — dark or light, from the button in the header or the Setup tab.
-- **Download tab** — quality presets (best / AV1 / 4K…480p / audio MP3·WAV·Opus),
-  a **queue** that works any number of links off one after another, whole
-  **playlists** (optionally only a range) into a folder of their own, a
-  **whole-channel** mode (type `@name`, get every upload in the best quality,
-  one folder per channel, with an archive so reruns only fetch new videos), cookies
-  (browser or `cookies.txt`), existing-file handling (ask / auto-rename /
-  overwrite / skip) with an up-front filename probe, a folder picker for the save
-  location, and advanced options: impersonate (anti-bot), SponsorBlock,
-  thumbnail/metadata/chapter embedding, subtitles, a speed limit, and
-  PO-token / bgutil support. Live progress log. Instagram downloads are saved
-  under a neutral `video-1234.mp4` name, since their title carries the
-  uploader's account name.
-- **Sites** — everything yt-dlp supports, with extra care for **Douyin** (works
-  without cookies) and **Bilibili** (including `BV...` ids); share texts copied
-  from their apps can be pasted as they are.
-- **Convert tab** — full codec matrix (H.264/H.265/AV1/VP9, ProRes, DNxHR,
-  Vegas Sync Fix, YouTube/social delivery presets, MP3/WAV audio), hardware
-  encoder selection (NVENC / AMF / QSV / auto-detect), CRF or custom bitrate,
-  **trimming** to a section between two timestamps, an ffprobe summary of the
-  source file (length, resolution, frame rate, codecs, size) with a size
-  estimate for custom bitrates, HDR-aware color-metadata preservation, and live
-  FFmpeg progress. Browse and Save-as file pickers for input/output.
-- **History tab** — every finished download and conversion, with the file, the
-  URL it came from and the preset it ran with. Open the file or its folder,
-  copy the path or link, or load the URL back into the Download tab.
-- **Setup tab** — install/update yt-dlp (Stable/Nightly/Master channels),
-  install FFmpeg (BtbN builds, Windows) and Deno, each verified against its
-  published sha-256, with status readout. Every start checks for newer versions
-  of all three and only reports them. The versions
-  shown are cached against the binaries on disk so starting the app costs no
-  process launches; **Re-check** re-reads them on demand.
-- **Info tab** — feature overview.
-- **Keyboard** — `Ctrl`+`1`..`5` switch tabs, `Ctrl`+`Enter` starts the visible
-  tab, `Esc` stops what is running.
-- Config and history persisted as JSON in `~/.video_tool_v3/config.json`.
+### Download
+
+- **Quality presets** from 480p to 4K, best H.264 or best AV1, and audio only as
+  MP3, WAV or Opus.
+- **Queue** that works through any number of links one after another.
+- **Playlists**, whole or just a range such as `1-10`, saved into their own folder.
+- **Whole channels**: type `@name` and get every upload in the best quality. Run
+  it again later and it only fetches what is new.
+- **Douyin without cookies**, and **Bilibili** including bare `BV…` ids. Share
+  texts copied from either app can be pasted as they are.
+- **Everything else yt-dlp supports**: YouTube, TikTok, Instagram, X and
+  [many more sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md).
+- **Existing files** are never overwritten by surprise: choose between ask,
+  auto-rename, overwrite and skip.
+- **Advanced options**: SponsorBlock, subtitles, embedded thumbnail, metadata and
+  chapters, speed limit, cookies from your browser or a `cookies.txt`, browser
+  impersonation and PO tokens.
+
+### Convert
+
+<img src="docs/screenshots/convert.png" alt="Convert tab during an H.264 export, with source file details, trim fields and the live FFmpeg log" width="860">
+
+| Category | Formats |
+| --- | --- |
+| Standard | H.264, H.265 / HEVC, AV1, VP9, stream copy |
+| Editing | H.264 All-Intra, H.264 Editing, Vegas Sync Fix, ProRes 422, ProRes 422 HQ, DNxHR HQ |
+| Delivery | YouTube (H.264 or AV1), Instagram / TikTok, stream copy |
+| Audio | MP3 320 kbps, WAV |
+
+- **Hardware encoding** for H.264, H.265 and AV1 with NVIDIA NVENC, AMD AMF or
+  Intel QSV. *Auto* runs a short test encode to find out what your PC can do.
+  The editing and most delivery presets always use the CPU.
+- **Trim** to a section by entering a start and an end time.
+- **Source details** (length, resolution, frame rate, codecs, size) before you
+  start, and a size estimate when you set the bitrate yourself.
+- **Colour metadata** (BT.709 / BT.2020) is carried over, including HDR sources.
+
+### History
+
+<img src="docs/screenshots/history.png" alt="History tab listing three downloads and one conversion" width="860">
+
+Every finished download and conversion is listed with its preset. Play the file,
+open its folder, copy the path or the link, or load the link back into the
+Download tab.
+
+### Setup
+
+<img src="docs/screenshots/setup.png" alt="Setup tab showing the installed versions of yt-dlp, FFmpeg and Deno" width="860">
+
+- **Version check on every start** for yt-dlp, FFmpeg and Deno. It only tells you;
+  nothing is installed until you click.
+- **yt-dlp channels**: stable, nightly or master.
+- **App updates** are offered on start and installed from within the app. You can
+  turn the check off.
+
+### Light theme and languages
+
+<img src="docs/screenshots/download-light.png" alt="Download tab in the light theme" width="860">
+
+The interface comes in dark and light, in English, German and French, and scales
+from 80 to 200 %. The window remembers its size.
+
+### Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| `Ctrl` + `1` … `5` | Switch tabs |
+| `Ctrl` + `Enter` | Start the download or conversion |
+| `Esc` | Stop what is running |
+| `Ctrl` + `+` / `-` | Change the interface size |
+
+## Security
+
+- yt-dlp, FFmpeg and Deno are downloaded over HTTPS only and checked against
+  their published SHA-256 checksums. A file that cannot be verified is deleted.
+- yt-dlp versions with a known, serious hole are refused. Outdated FFmpeg and
+  Deno versions with known holes are marked in red.
+- The tools run from the app's own folder, so a stray `yt-dlp.conf` or
+  `ffmpeg.exe` next to the app is not picked up.
+
+## Where your data is stored
+
+Settings, history and the downloaded tools live in `%USERPROFILE%\.video_tool_v3`.
+Delete that folder to reset the app. The earlier Python version of Video Tool uses
+the same folder, so both share the installed tools.
 
 ## Build from source
 
-Requires the Rust toolchain (1.95+, which is what egui 0.36 needs). On Windows
-the executable icon is embedded at build time via `build.rs` + `winresource`
-(using `windres` on the GNU toolchain or `rc.exe` on MSVC).
+You need [Rust](https://rustup.rs) 1.95 or newer.
 
 ```bash
+git clone https://github.com/SystemFunction/video-tool-rust.git
+cd video-tool-rust
 cargo build --release
 ```
 
-The finished binary lands at `target/release/video_tool.exe`.
+The result is `target/release/video_tool.exe`. Use `cargo run` while developing
+and `cargo test` for the unit tests. Tests that download from real sites are
+skipped by default; run them with `cargo test -- --ignored live_`.
 
-Run directly during development:
-
-```bash
-cargo run
-```
-
-## Intentional differences from the Python version
-
-- The Python app's **source self-update** (fetching and swapping `video_tool.py`
-  from GitHub) is dropped — it makes no sense for a compiled binary. yt-dlp and
-  FFmpeg can still be updated from the Setup tab.
-
-## Project layout
+<details>
+<summary>Project layout</summary>
 
 ```
-assets/
-  icon.ico      Windows executable / window icon
-build.rs        embeds the icon into the .exe on Windows
+assets/icon.ico   window and .exe icon
+build.rs          embeds the icon on Windows
+docs/screenshots  images used in this README
 src/
-  main.rs       entry point + window setup
-  app.rs        egui UI (all five tabs)
-  binaries.rs   yt-dlp/ffmpeg/deno management + SHA-256 verification
-  download.rs   yt-dlp command building + download worker
-  convert.rs    FFmpeg command building + conversion worker
-  history.rs    the finished-jobs list behind the History tab
-  config.rs     JSON settings store
-  consts.rs     app constants and option tables
-  i18n.rs       English/German/French translation table
-  sites.rs      site recognition + link clean-up
-  douyin.rs     Douyin lookup without cookies
-  toolcheck.rs  newest yt-dlp/FFmpeg/Deno versions, known-unsafe ones
-  emit.rs       worker -> UI message helper
-  types.rs      shared message/state types
-  util.rs       small pure helpers
+  main.rs         entry point and window setup
+  app.rs          user interface, all five tabs
+  download.rs     yt-dlp command line and download worker
+  convert.rs      FFmpeg command line and conversion worker
+  sites.rs        site recognition and link clean-up
+  douyin.rs       Douyin lookup without cookies
+  binaries.rs     installs and verifies yt-dlp, FFmpeg and Deno
+  toolcheck.rs    looks up newest versions, knows unsafe ones
+  update.rs       updates the app itself
+  history.rs      list behind the History tab
+  config.rs       settings stored as JSON
+  i18n.rs         English, German and French texts
+  consts.rs       constants and option tables
+  emit.rs         messages from workers to the interface
+  types.rs        shared types
+  util.rs         small helpers
 ```
+
+</details>
+
+## Credits
+
+Video Tool builds on [yt-dlp](https://github.com/yt-dlp/yt-dlp),
+[FFmpeg](https://ffmpeg.org) with the Windows builds from
+[FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) (formerly BtbN),
+[Deno](https://deno.com) and [egui](https://github.com/emilk/egui).
+
+The screenshots show *Big Buck Bunny*, *Cosmos Laundromat* and *Tears of Steel*,
+© Blender Foundation, [CC BY](https://creativecommons.org/licenses/by/3.0/).
+
+Please only download videos you have the right to download, and respect the terms
+of the site they come from.
 
 ## License
 
-Released under the [MIT License](LICENSE).
+[MIT](LICENSE)
